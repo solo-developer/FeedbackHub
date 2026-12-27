@@ -29,6 +29,10 @@ namespace FeedbackHub.Domain.Dto.Feedback
                         FromDate = DateOnly.FromDateTime(DateTime.Today.AddDays(-30));
                         ToDate = DateOnly.FromDateTime(DateTime.Today);
                         break;
+                    case GroupedDate.last90:
+                        FromDate = DateOnly.FromDateTime(DateTime.Today.AddDays(-90));
+                        ToDate = DateOnly.FromDateTime(DateTime.Today);
+                        break;
                     default:
                         throw new ArgumentOutOfRangeException(nameof(value), value, null);
                 }

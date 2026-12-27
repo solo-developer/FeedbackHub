@@ -12,7 +12,7 @@ namespace FeedbackHub.Domain.Services.Interface
         Task DeleteAsync(int id);
         Task UndoDeleteAsync(int id);
         Task ResetPasswordAsync(int userId);
-        Task CreateAdminUserAsync(CreateUserDto dto);
+        Task CreateAdminUserAsync(GenericDto<CreateUserDto> dto);
         Task ChangePasswordAsync(GenericDto<ChangePasswordDto> dto);
         Task<UserProfileDto> GetUserProfileAsync(int userId);
         Task<List<GenericDropdownDto<int, string>>> GetUserDropdownOptions(bool includeDeleted = false);
@@ -20,5 +20,6 @@ namespace FeedbackHub.Domain.Services.Interface
         Task UpdateAvatarAsync(GenericDto<UpdateAvatarDto> dto);
 
         Task UpdateApplicationAccessAsync(UpdateApplicationAccessDto dto);
+        Task UpdateAdminAccessAsync(GenericDto<UpdateAdminAccessDto> dto);
     }
 }

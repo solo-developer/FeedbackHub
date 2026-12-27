@@ -120,7 +120,7 @@ const AttachmentSection: React.FC<AttachmentSectionProps> = ({
               onChange={(e) => setSelectedFiles(Array.from(e.target.files || []))}
             />
             <button
-              className="btn btn-outline-success"
+              className="btn btn-outline-primary"
               onClick={handleUpload}
               disabled={!selectedFiles.length}
             >
@@ -135,7 +135,7 @@ const AttachmentSection: React.FC<AttachmentSectionProps> = ({
             <li key={index} className="list-group-item">
               <div className="d-flex justify-content-between align-items-start">
                 <div>
-                  📎 <strong>{att.DisplayName}</strong>
+                  <strong>{att.DisplayName}</strong>
                   <br />
                   <small className="text-secondary">
                     Uploaded by <strong>{att.EnteredBy}</strong> on{" "}

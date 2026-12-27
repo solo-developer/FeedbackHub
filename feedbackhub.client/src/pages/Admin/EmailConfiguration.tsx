@@ -108,7 +108,7 @@ const EmailConfiguration: React.FC = () => {
     };
 
     return (
-        <PagePanel title='Email Setting'>
+        <PagePanel title='Email Configuration'>
             <div className="container-fluid">
 
                 <form onSubmit={handleSubmit} className="mt-4">

@@ -182,7 +182,7 @@ const RegistrationRequestPage: React.FC = () => {
     };
     const modalFooter = (
         <div>
-            <button onClick={closeModal} style={{ marginRight: '10px' }} className='pull-left'>
+            <button onClick={closeModal} className='btn btn-outline-secondary'>
                 Cancel
             </button>
             <button onClick={convertToUserConfirmed} className='btn btn-primary'>Convert to User</button>
@@ -258,7 +258,7 @@ const RegistrationRequestPage: React.FC = () => {
             <PagePanel title='Registration Requests'>
                 <GenericTable columns={columns} data={data} isLoading={isLoading} enablePagination
                     paginationType="server"
-                    pageSize={pageSize}
+                    pageSize={filterDto.Take}
                     serverPaginationProps={{
                         currentPage: currentPage,
                         totalCount: totalCount,
@@ -317,7 +317,7 @@ const RegistrationRequestPage: React.FC = () => {
                             <input
                                 type="text"
                                 placeholder="Password"
-                                value={generateRandomPassword}
+                                value={userConversionDto.Password}
                                 className="form-control"
                                 onChange={(e) =>
                                     setUserConversionData(prev => ({

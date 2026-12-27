@@ -253,6 +253,9 @@ namespace FeedbackHub.Infrastructure.Migrations
                     b.Property<int>("ApplicationId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("AssignedToId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("CreatedDate")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
@@ -261,6 +264,9 @@ namespace FeedbackHub.Infrastructure.Migrations
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateOnly?>("DueDate")
+                        .HasColumnType("date");
 
                     b.Property<int>("FeedbackTypeId")
                         .HasColumnType("int");
@@ -293,6 +299,8 @@ namespace FeedbackHub.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ApplicationId");
+
+                    b.HasIndex("AssignedToId");
 
                     b.HasIndex("FeedbackTypeId");
 
@@ -351,6 +359,9 @@ namespace FeedbackHub.Infrastructure.Migrations
 
                     b.Property<int>("FeedbackId")
                         .HasColumnType("int");
+
+                    b.Property<bool>("IsInternal")
+                        .HasColumnType("bit");
 
                     b.Property<int>("UserId")
                         .HasColumnType("int");
@@ -608,6 +619,9 @@ namespace FeedbackHub.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<bool>("CanViewAllTickets")
+                        .HasColumnType("bit");
+
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -856,6 +870,11 @@ namespace FeedbackHub.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("FeedbackHub.Domain.Entities.UserDetail", "AssignedTo")
+                        .WithMany()
+                        .HasForeignKey("AssignedToId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("FeedbackHub.Domain.Entities.FeedbackType", "FeedbackType")
                         .WithMany()
                         .HasForeignKey("FeedbackTypeId")
@@ -869,6 +888,8 @@ namespace FeedbackHub.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Application");
+
+                    b.Navigation("AssignedTo");
 
                     b.Navigation("FeedbackType");
 

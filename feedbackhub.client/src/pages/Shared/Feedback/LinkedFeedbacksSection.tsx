@@ -15,9 +15,10 @@ import { FeedbackLinkDto } from '../../../types/feedback/FeedbackLinkDto';
 
 interface Props {
     feedbackId: number;
+    onChanged?: () => void;
 }
 
-const LinkedFeedbacksSection: React.FC<Props> = ({ feedbackId }) => {
+const LinkedFeedbacksSection: React.FC<Props> = ({ feedbackId, onChanged }) => {
     const { showToast } = useToast();
     const [linkedFeedbacks, setLinkedFeedbacks] = useState<FeedbackLinkDto[]>([]);
     const [linkInput, setLinkInput] = useState('');
@@ -64,7 +65,6 @@ const LinkedFeedbacksSection: React.FC<Props> = ({ feedbackId }) => {
 
     const handleLink = async () => {
         if (!previewFeedback || selectedLinkType == null) return;
-        debugger;
         const data: LinkFeedbackDto = {
             SourceId: feedbackId,
             TargetId: previewFeedback.Id,
@@ -73,6 +73,7 @@ const LinkedFeedbacksSection: React.FC<Props> = ({ feedbackId }) => {
         const response = await linkFeedbackAsync(data);
         handleApiResponse(response, showToast, 'Feedback linked successfully', () => {
             fetchLinkedFeedbacks();
+            onChanged?.();
             setPreviewFeedback(null);
             setLinkInput('');
         });
@@ -81,7 +82,10 @@ const LinkedFeedbacksSection: React.FC<Props> = ({ feedbackId }) => {
     const handleUnlink = async (linkId: number) => {
          
         const response = await unlinkFeedbackAsync(linkId);
-        handleApiResponse(response, showToast, 'Feedback unlinked successfully', fetchLinkedFeedbacks);
+        handleApiResponse(response, showToast, 'Feedback unlinked successfully', () => {
+            fetchLinkedFeedbacks();
+            onChanged?.();
+        });
     };
 
     const handleKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -130,23 +134,23 @@ const LinkedFeedbacksSection: React.FC<Props> = ({ feedbackId }) => {
                     <div>
                         Found: #{previewFeedback.TicketId} - {previewFeedback.Title}
                     </div>
-                    <button className="btn btn-success btn-sm" onClick={handleLink}>
-                        Confirm & Link
+                    <button className="btn btn-primary btn-sm" onClick={handleLink}>
+                        Link
                     </button>
                 </div>
             )}
 
-            <h6>Linked Feedbacks</h6>
+            <h2 className="h6">Linked tickets</h2>
             {linkedFeedbacks.length === 0 ? (
-                <p>No linked feedbacks found.</p>
+                <p className="fh-sub mb-0">No tickets are linked yet.</p>
             ) : (
                 <ul className="list-group">
                     {linkedFeedbacks.map((item) => (
                         <li key={item.LinkId} className="list-group-item d-flex justify-content-between align-items-center">
                             <div>
-                                #{item.RelatedTicketId} - {item.RelatedFeedbackTitle} ({item.LinkType})
+                                <strong>#{item.RelatedTicketId}</strong> {item.RelatedFeedbackTitle} <span className="fh-sub">({item.LinkType})</span>
                             </div>
-                            <button className="btn btn-sm btn-danger" onClick={() => handleUnlink(item.LinkId)}>
+                            <button className="btn btn-sm btn-outline-danger" onClick={() => handleUnlink(item.LinkId)}>
                                 Unlink
                             </button>
                         </li>

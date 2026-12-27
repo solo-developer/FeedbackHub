@@ -1,4 +1,5 @@
 import { FeedbackTypeDto } from "../feedbacktype/FeedbackTypeDto";
+import { TicketPriority } from "./TicketPriority";
 import { TicketStatus } from "./TicketStatus";
 
 export interface BoardFeedbackDto {
@@ -14,5 +15,9 @@ export interface BoardFeedbackDetailDto{
   Status : TicketStatus;
   RaisedBy :string;
   RaisedDate : Date;
+  Priority : TicketPriority;
+  AssignedTo? : string;
+  DueDate? : string;
+  IsOverdue? : boolean;
   FeedbackType : FeedbackTypeDto
 }

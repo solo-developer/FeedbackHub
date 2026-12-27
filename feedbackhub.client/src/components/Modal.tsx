@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import 'bootstrap/dist/css/bootstrap.min.css';
+import React from 'react';
+import { Modal as BootstrapModal } from 'react-bootstrap';
 
 interface ModalProps {
   show: boolean;
@@ -9,52 +9,12 @@ interface ModalProps {
   footer?: React.ReactNode;
 }
 
-const Modal: React.FC<ModalProps> = ({ show, onClose, title, children, footer }) => {
-  // Handle Escape key
-  useEffect(() => {
-    if (!show) return;
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [show, onClose]);
-
-  if (!show) return null;
-
-  return (
-    <div
-      className="modal fade show modal-lg"
-      tabIndex={-1}
-      aria-labelledby="modalLabel"
-      style={{ display: 'block' }}
-      aria-hidden="true"
-    >
-      <div className="modal-dialog">
-        <div className="modal-content">
-          <div className="modal-header">
-            <div className="modal-title" id="modalLabel">{title}</div>
-            <button
-              type="button"
-              className="btn-close"
-              data-bs-dismiss="modal"
-              aria-label="Close"
-              onClick={onClose}
-            ></button>
-          </div>
-          <div className="modal-body">{children}</div>
-          {footer && <div className="modal-footer">{footer}</div>}
-        </div>
-      </div>
-    </div>
-  );
-};
+const Modal: React.FC<ModalProps> = ({ show, onClose, title, children, footer }) => (
+  <BootstrapModal show={show} onHide={onClose} size="lg" enforceFocus={false} centered scrollable>
+    <BootstrapModal.Header closeButton><BootstrapModal.Title>{title}</BootstrapModal.Title></BootstrapModal.Header>
+    <BootstrapModal.Body>{children}</BootstrapModal.Body>
+    {footer && <BootstrapModal.Footer>{footer}</BootstrapModal.Footer>}
+  </BootstrapModal>
+);
 
 export default Modal;

@@ -9,7 +9,6 @@ import AdminDashboardPage from "./pages/Admin/AdminDashboard";
 import DashboardPage from "./pages/Consumer/Dashboard";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import "react-toastify/dist/ReactToastify.css";
-import './App.css';
 import AccessDenied from './components/AccessDenied';
 import HomeScreenPage from './pages/HomeScreen';
 import RegistrationRequestPage from './pages/Consumer/RegistrationRequest';
@@ -74,7 +73,7 @@ const AppRoutes = () => {
         <Route path="/access-denied" element={<AccessDenied />} />
         <Route
           path="/" element={
-            <Navigate to={isAuthenticated ? (role === ADMIN_ROLE ? "/admin-dashboard" : "/consumer") : "/login"} />
+            <Navigate to={isAuthenticated ? (role === ADMIN_ROLE ? "/admin/dashboard" : "/consumer/dashboard") : "/login"} />
           }
         />
         <Route path="*" element={<Navigate to="/login" />} />

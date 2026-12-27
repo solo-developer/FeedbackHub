@@ -4,7 +4,7 @@ import { FilterOption } from '../types/feedback/DateFilterRange';
 import { FeedbackAttachmentDto } from '../types/feedback/FeedbackAttachmentDto';
 import { FeedbackBasicDetailDto, FeedbackDto } from '../types/feedback/FeedbackBasicDetailDto';
 import { FeedbackCommentDto } from '../types/feedback/FeedbackCommentDto';
-import { FeedbackCountDto } from '../types/feedback/FeedbackCount';
+import { FeedbackSummaryDto } from "../types/feedback/FeedbackSummary";
 import { AdminFeedbackFilterDto, FeedbackFilterDto } from '../types/feedback/FeedbackFilterDto';
 import { FeedbackLinkDto } from '../types/feedback/FeedbackLinkDto';
 import { FeedbackRevisionDto } from '../types/feedback/FeedbackRevisionDto';
@@ -165,18 +165,18 @@ export const saveFeedbackAttachments = async (dto: FormData): Promise<ServiceRes
     }
 };
 
-export const getFeedbacksCountAsync = async (dateRange: FilterOption): Promise<ServiceResponseType<FeedbackCountDto[]>> => {
+export const getSummaryAsync = async (dateRange: FilterOption): Promise<ServiceResponseType<FeedbackSummaryDto>> => {
     try {
-        const response = await api.get(`/feedbacks/count?DateRange=${dateRange}`);
+        const response = await api.get('/feedbacks/summary', { params: { DateRange: dateRange } });
 
         if (isSuccess(response)) {
-            return { Success: true, Data: parseData<FeedbackCountDto[]>(response) } as ServiceResponseType<FeedbackCountDto[]>;
+            return { Success: true, Data: parseData<FeedbackSummaryDto>(response) } as ServiceResponseType<FeedbackSummaryDto>;
         }
         else {
-            return { Success: false, ResponseType: parseResponseType(response), Message: parseMessage(response) } as ServiceResponseType<FeedbackCountDto[]>;
+            return { Success: false, ResponseType: parseResponseType(response), Message: parseMessage(response) } as ServiceResponseType<FeedbackSummaryDto>;
         }
     } catch (err) {
-        return { Success: false, Message: 'Failed to get feedback counts', ResponseType: 'error' };
+        return { Success: false, Message: 'Failed to load the dashboard', ResponseType: 'error' };
     }
 };
 
@@ -331,5 +331,21 @@ export const getTicketStatusOptionsAsync = async (): Promise<ServiceResponseType
         }
     } catch (err) {
         return { Success: false, Message: 'Failed to get ticket status options', ResponseType: 'error' };
+    }
+};
+
+/** Admins who can be assigned: to the given ticket, or to any ticket when none is given. */
+export const getAssigneeOptionsAsync = async (feedbackId?: number): Promise<ServiceResponseType<GenericDropdownDto<number, string>[]>> => {
+    try {
+        const response = await api.get('/feedback/assignee-options', { params: { feedbackId } });
+
+        if (isSuccess(response)) {
+            return { Success: true, Data: parseData<GenericDropdownDto<number, string>[]>(response) } as ServiceResponseType<GenericDropdownDto<number, string>[]>;
+        }
+        else {
+            return { Success: false, ResponseType: parseResponseType(response), Message: parseMessage(response) } as ServiceResponseType<GenericDropdownDto<number, string>[]>;
+        }
+    } catch (err) {
+        return { Success: false, Message: 'Failed to get assignees', ResponseType: 'error' };
     }
 };

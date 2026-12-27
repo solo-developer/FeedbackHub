@@ -1,0 +1,191 @@
+using FeedbackHub.Domain.Dto;
+using FeedbackHub.Domain.Dto.Feedback;
+using FeedbackHub.Domain.Entities;
+using FeedbackHub.Domain.Enums;
+using FeedbackHub.Domain.Helpers;
+using FeedbackHub.Domain.Repositories.Interface;
+using FeedbackHub.Domain.Services.Interface;
+using FeedbackHub.Domain.Templating;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace FeedbackHub.Domain.Services.Implementations
+{
+    public class TicketNotificationService : ITicketNotificationService
+    {
+        private readonly IBaseRepository<Feedback> _feedbackRepo;
+        private readonly IBaseRepository<UserDetail> _userRepo;
+        private readonly ITicketAccessService _ticketAccessService;
+        private readonly IUserNotificationService _userNotificationService;
+        private readonly IEmailContentComposer _emailContentComposer;
+        private readonly IEmailSenderService _emailSenderService;
+        private readonly ILogger<TicketNotificationService> _logger;
+
+        public TicketNotificationService(IBaseRepository<Feedback> feedbackRepo, IBaseRepository<UserDetail> userRepo, ITicketAccessService ticketAccessService, IUserNotificationService userNotificationService, IEmailContentComposer emailContentComposer, IEmailSenderService emailSenderService, ILogger<TicketNotificationService> logger)
+        {
+            _feedbackRepo = feedbackRepo;
+            _userRepo = userRepo;
+            _ticketAccessService = ticketAccessService;
+            _userNotificationService = userNotificationService;
+            _emailContentComposer = emailContentComposer;
+            _emailSenderService = emailSenderService;
+            _logger = logger;
+        }
+
+        public Task TicketRaisedAsync(int feedbackId) => RunAsync(feedbackId, async ticket =>
+            await AlertClientActivityAsync(ticket, "New ticket raised", $"{ticket.RaisedBy} raised a {ticket.Type} with {ticket.Priority} priority."));
+
+        public Task CommentAddedAsync(int feedbackId, int authorId, string comment, bool isInternal) => RunAsync(feedbackId, async ticket =>
+        {
+            var author = await _userRepo.GetByIdAsync(authorId);
+            var content = $"{author.FullName}: {comment}";
+
+            if (isInternal)
+            {
+                await AlertAssigneeAsync(ticket, authorId, "Internal note added", content);
+                return;
+            }
+
+            if (author.IsClientUser)
+                await AlertClientActivityAsync(ticket, "New comment from the client", content);
+
+            if (authorId == ticket.RaisedById) return;
+            var settings = await _userNotificationService.GetSetting(ticket.RaisedById, ticket.ApplicationId);
+            if (!settings.NotifyOnCommentMade || !settings.FeedbackTypeIds.Contains(ticket.TypeId)) return;
+
+            await SendAsync(TemplateType.FeedbackCommentAdded, new AddFeedbackCommentDto { FeedbackId = ticket.Id, Comment = comment }, ticket.RaisedByEmail);
+        });
+
+        public Task StatusChangedAsync(int feedbackId, int changedById, TicketStatus oldStatus) => RunAsync(feedbackId, async ticket =>
+        {
+            if (ticket.Status == oldStatus) return;
+
+            var changedBy = await _userRepo.GetByIdAsync(changedById);
+            if (changedBy.IsClientUser && ticket.Status == TicketStatus.Open)
+                await AlertClientActivityAsync(ticket, "Ticket reopened", $"{changedBy.FullName} reopened this ticket. It was {oldStatus}.");
+
+            if (changedById == ticket.RaisedById) return;
+            var settings = await _userNotificationService.GetSetting(ticket.RaisedById, ticket.ApplicationId);
+            if (!settings.NotifyOnStatusChange || !settings.FeedbackTypeIds.Contains(ticket.TypeId)) return;
+            if (!settings.TriggerStates.Contains(NotificationTriggerStateLevel.AllChanges) && !settings.TriggerStates.Contains((NotificationTriggerStateLevel)(int)ticket.Status)) return;
+
+            await SendAsync(TemplateType.FeedbackStatusChanged, new FeedbackStatusUpdatedEmailNotificationDto
+            {
+                OldStatus = oldStatus,
+                UpdatedDetail = new FeedbackUpdateDto { Id = ticket.Id }
+            }, ticket.RaisedByEmail);
+        });
+
+        public Task AssignedAsync(int feedbackId, int assignedById) => RunAsync(feedbackId, async ticket =>
+        {
+            var assignedBy = await _userRepo.GetByIdAsync(assignedById);
+            await AlertAssigneeAsync(ticket, assignedById, "Ticket assigned to you", $"{assignedBy.FullName} assigned this ticket to you.");
+        });
+
+        private async Task AlertClientActivityAsync(TicketInfo ticket, string headline, string content)
+        {
+            var admins = await _ticketAccessService.GetActiveAdminsAsync();
+            await AlertTeamAsync(ticket, headline, content, TicketRecipients.ForClientActivity(ticket.ClientId, ticket.ApplicationId, ticket.AssignedToId, admins));
+        }
+
+        private async Task AlertAssigneeAsync(TicketInfo ticket, int actingUserId, string headline, string content)
+        {
+            var admins = await _ticketAccessService.GetActiveAdminsAsync();
+            await AlertTeamAsync(ticket, headline, content, TicketRecipients.ForAssignee(ticket.ClientId, ticket.ApplicationId, ticket.AssignedToId, actingUserId, admins));
+        }
+
+        private async Task AlertTeamAsync(TicketInfo ticket, string headline, string content, List<int> userIds)
+        {
+            if (userIds.Count == 0) return;
+            var recipients = await _userRepo.GetQueryableWithNoTracking().Where(a => userIds.Contains(a.Id))
+                .Select(a => new { a.FullName, a.ApplicationUser.Email }).ToListAsync();
+
+            // One email each, so recipients do not see each other's addresses.
+            foreach (var recipient in recipients)
+            {
+                await SendAsync(TemplateType.TicketTeamAlert, new TicketTeamAlertDto
+                {
+                    RecipientName = recipient.FullName,
+                    Headline = headline,
+                    Content = content,
+                    FeedbackId = ticket.Id,
+                    TicketId = ticket.TicketId,
+                    Title = ticket.Title,
+                    Client = ticket.Client,
+                    Application = ticket.Application
+                }, recipient.Email);
+            }
+        }
+
+        private async Task SendAsync(TemplateType template, object data, string? email)
+        {
+            if (string.IsNullOrEmpty(email)) return;
+            var (subject, body) = await _emailContentComposer.ComposeAsync(template, data);
+
+            // Not awaited: the user should not wait for the mail server.
+            _ = DeliverAsync(new EmailMessageDto { Subject = subject, Body = body, IsHtml = true, To = new List<string> { email } });
+        }
+
+        private async Task DeliverAsync(EmailMessageDto message)
+        {
+            try
+            {
+                await _emailSenderService.SendEmailAsync(message);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to send ticket email '{Subject}'", message.Subject);
+            }
+        }
+
+        private async Task RunAsync(int feedbackId, Func<TicketInfo, Task> notify)
+        {
+            try
+            {
+                var ticket = await _feedbackRepo.GetQueryableWithNoTracking().Where(a => a.Id == feedbackId).Select(a => new TicketInfo
+                {
+                    Id = a.Id,
+                    TicketId = a.TicketId,
+                    Title = a.Title,
+                    Status = a.Status,
+                    Priority = a.Priority,
+                    TypeId = a.FeedbackTypeId,
+                    Type = a.FeedbackType.Type,
+                    ClientId = a.User.RegistrationRequest.ClientId,
+                    Client = a.User.RegistrationRequest.Client.Name,
+                    ApplicationId = a.ApplicationId,
+                    Application = a.Application.Name,
+                    AssignedToId = a.AssignedToId,
+                    RaisedById = a.UserId,
+                    RaisedBy = a.User.FullName,
+                    RaisedByEmail = a.User.ApplicationUser.Email
+                }).SingleAsync();
+
+                await notify(ticket);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to prepare emails for feedback {FeedbackId}", feedbackId);
+            }
+        }
+
+        private sealed class TicketInfo
+        {
+            public int Id { get; init; }
+            public int TicketId { get; init; }
+            public string Title { get; init; } = string.Empty;
+            public TicketStatus Status { get; init; }
+            public TicketPriority Priority { get; init; }
+            public int TypeId { get; init; }
+            public string Type { get; init; } = string.Empty;
+            public int ClientId { get; init; }
+            public string Client { get; init; } = string.Empty;
+            public int ApplicationId { get; init; }
+            public string Application { get; init; } = string.Empty;
+            public int? AssignedToId { get; init; }
+            public int RaisedById { get; init; }
+            public string RaisedBy { get; init; } = string.Empty;
+            public string? RaisedByEmail { get; init; }
+        }
+    }
+}

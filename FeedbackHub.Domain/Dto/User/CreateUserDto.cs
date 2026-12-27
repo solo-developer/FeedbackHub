@@ -10,6 +10,7 @@ namespace FeedbackHub.Domain.Dto.User
 
         public required string Password { get; set; }
 
+        public bool CanViewAllTickets { get; set; } = true;
         public List<AdminUserApplicationAccessDto> Accesses { get; set; } = new();
     }
 }

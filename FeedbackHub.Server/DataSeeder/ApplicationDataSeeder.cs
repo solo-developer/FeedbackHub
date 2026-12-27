@@ -49,6 +49,7 @@ namespace FeedbackHub.Server.DataSeeder
 
             await AddEmailTemplateIfNotExists(context, Domain.Enums.TemplateType.FeedbackCommentAdded, "Comment Added", "FeedbackCommentAdded.html");
             await AddEmailTemplateIfNotExists(context, Domain.Enums.TemplateType.FeedbackStatusChanged, "Feedback Status Updated", "FeedbackStatusUpdated.html");
+            await AddEmailTemplateIfNotExists(context, Domain.Enums.TemplateType.TicketTeamAlert, "Ticket #{{TicketId}}: {{Headline}}", "TicketTeamAlert.html");
 
         }
         private async Task AddEmailTemplateIfNotExists(AppDbContext context, Domain.Enums.TemplateType templateType, string subject, string templateFileName)

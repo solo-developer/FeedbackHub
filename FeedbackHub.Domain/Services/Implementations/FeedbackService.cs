@@ -6,7 +6,6 @@ using FeedbackHub.Domain.Exceptions;
 using FeedbackHub.Domain.Helpers;
 using FeedbackHub.Domain.Repositories.Interface;
 using FeedbackHub.Domain.Services.Interface;
-using FeedbackHub.Domain.Templating;
 using Microsoft.EntityFrameworkCore;
 using System.Linq;
 using System.Linq.Expressions;
@@ -20,20 +19,18 @@ namespace FeedbackHub.Domain.Services.Implementations
         private readonly ITicketSequenceRepository _ticketSequenceRepo;
         private readonly IAttachmentService _attachmentService;
         private readonly ITicketAccessService _ticketAccessService;
-        private readonly IEmailContentComposer _emailContentComposerService;
-        private readonly IEmailSenderService _emailSenderService;
-        private readonly IUserNotificationService _userNotificationService;
+        private readonly ITicketNotificationService _ticketNotificationService;
+        private readonly IBaseRepository<UserDetail> _userRepo;
         private readonly IBaseRepository<FeedbacksLink> _feedbacksLinkRepo;
 
-        public FeedbackService(IBaseRepository<Feedback> repo, ITicketSequenceRepository ticketSequenceRepo, IAttachmentService attachmentService, ITicketAccessService ticketAccessService, IEmailContentComposer emailContentComposerService, IEmailSenderService emailSenderService, IUserNotificationService userNotificationService, IBaseRepository<FeedbacksLink> feedbacksLinkRepo)
+        public FeedbackService(IBaseRepository<Feedback> repo, ITicketSequenceRepository ticketSequenceRepo, IAttachmentService attachmentService, ITicketAccessService ticketAccessService, ITicketNotificationService ticketNotificationService, IBaseRepository<UserDetail> userRepo, IBaseRepository<FeedbacksLink> feedbacksLinkRepo)
         {
             _repo = repo;
             _ticketSequenceRepo = ticketSequenceRepo;
             _attachmentService = attachmentService;
             _ticketAccessService = ticketAccessService;
-            _emailContentComposerService = emailContentComposerService;
-            _emailSenderService = emailSenderService;
-            _userNotificationService = userNotificationService;
+            _ticketNotificationService = ticketNotificationService;
+            _userRepo = userRepo;
             _feedbacksLinkRepo = feedbacksLinkRepo;
         }
 
@@ -66,12 +63,33 @@ namespace FeedbackHub.Domain.Services.Implementations
                 {
                     queryable = queryable.Where(a => a.User.RegistrationRequest.ClientId == adminFilter.Model.ClientId);
                 }
+
+                var assignedToId = adminFilter.Model.AssignedToMe ? request.LoggedInUserId : adminFilter.Model.AssignedToId;
+                if (assignedToId > 0)
+                {
+                    queryable = queryable.Where(a => a.AssignedToId == assignedToId);
+                }
+
+                if (adminFilter.Model.Unassigned)
+                {
+                    queryable = queryable.Where(a => a.AssignedToId == null);
+                }
+
+                if (adminFilter.Model.Overdue)
+                {
+                    queryable = queryable.Where(TicketRules.OverdueOn(DateOnly.FromDateTime(DateTime.Today)));
+                }
             }
 
 
             if (request.Model.FeedbackTypeId > 0)
             {
                 queryable = queryable.Where(a => a.FeedbackTypeId == request.Model.FeedbackTypeId);
+            }
+
+            if (request.Model.Priority.HasValue)
+            {
+                queryable = queryable.Where(a => a.Priority == request.Model.Priority);
             }
 
             if (request.Model.Status.HasValue)
@@ -100,7 +118,7 @@ namespace FeedbackHub.Domain.Services.Implementations
                 queryable = queryable.Skip(request.Model.Skip).Take(request.Model.Take);
             }
 
-            var feedbacks = await queryable.Select(MapToFeedbackBasicDetail()).ToListAsync();
+            var feedbacks = await queryable.Select(MapToFeedbackBasicDetail(viewer.IsAdmin)).ToListAsync();
 
             return new PaginatedDataResponseDto<FeedbackBasicDetailDto>
             {
@@ -110,7 +128,7 @@ namespace FeedbackHub.Domain.Services.Implementations
 
         }
 
-        private Expression<Func<Feedback, FeedbackBasicDetailDto>> MapToFeedbackBasicDetail()
+        private Expression<Func<Feedback, FeedbackBasicDetailDto>> MapToFeedbackBasicDetail(bool forAdmin)
         {
             return a => new FeedbackBasicDetailDto
             {
@@ -123,11 +141,14 @@ namespace FeedbackHub.Domain.Services.Implementations
                 Client = a.User.RegistrationRequest.Client.Name,
                 Application = a.Application.Name,
                 Priority = a.Priority,
-                Status = a.Status
+                Status = a.Status,
+                AssignedToId = forAdmin ? a.AssignedToId : null,
+                AssignedTo = forAdmin && a.AssignedTo != null ? a.AssignedTo.FullName : null,
+                DueDate = forAdmin ? a.DueDate : null
             };
         }
 
-        private Expression<Func<Feedback, FeedbackDetailDto>> MapToFeedbackDetail()
+        private Expression<Func<Feedback, FeedbackDetailDto>> MapToFeedbackDetail(bool forAdmin)
         {
             return a => new FeedbackDetailDto
             {
@@ -142,7 +163,10 @@ namespace FeedbackHub.Domain.Services.Implementations
                 Application = a.Application.Name,
                 Priority = a.Priority,
                 Status = a.Status,
-                Description = a.Description
+                Description = a.Description,
+                AssignedToId = forAdmin ? a.AssignedToId : null,
+                AssignedTo = forAdmin && a.AssignedTo != null ? a.AssignedTo.FullName : null,
+                DueDate = forAdmin ? a.DueDate : null
             };
         }
 
@@ -152,6 +176,7 @@ namespace FeedbackHub.Domain.Services.Implementations
             if (!viewer.CanRaiseFor(dto.ApplicationId.GetValueOrDefault()))
                 throw new InvalidValueException("You do not have access to the selected application.");
 
+            int feedbackId;
             using (TransactionScope tx = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
             {
                 var ticketNumber = await _ticketSequenceRepo.GetNewSequenceNumber();
@@ -164,92 +189,106 @@ namespace FeedbackHub.Domain.Services.Implementations
 
                 await _attachmentService.SaveAsync(entity.Id, dto.LoggedInUserId, dto.Model.Attachments);
 
+                feedbackId = entity.Id;
                 tx.Complete();
             }
+
+            await _ticketNotificationService.TicketRaisedAsync(feedbackId);
         }
 
         public async Task<FeedbackDetailDto> GetByIdAsync(int id, int userId)
         {
-            await _ticketAccessService.EnsureCanAccessAsync(userId, id);
-            var feedback = await _repo.GetQueryable().Where(a => a.Id == id).Select(MapToFeedbackDetail()).FirstOrDefaultAsync();
+            var viewer = await _ticketAccessService.EnsureCanAccessAsync(userId, id);
+            var feedback = await _repo.GetQueryable().Where(a => a.Id == id).Select(MapToFeedbackDetail(viewer.IsAdmin)).FirstOrDefaultAsync();
             if (feedback == null) throw new ItemNotFoundException("Feedback detail not found.");
             return feedback;
         }
 
         public async Task UpdateAsync(GenericDto<FeedbackUpdateDto> dto)
         {
-            await _ticketAccessService.EnsureCanAccessAsync(dto.LoggedInUserId, dto.Model.Id);
-            var entity = await _repo.GetByIdAsync(dto.Model.Id) ?? throw new ItemNotFoundException("Feedback not found.");
+            var model = dto.Model;
+            var viewer = await _ticketAccessService.EnsureCanAccessAsync(dto.LoggedInUserId, model.Id);
+            var entity = await _repo.GetByIdAsync(model.Id) ?? throw new ItemNotFoundException("Feedback not found.");
 
-            var status = entity.Status;
+            var oldStatus = entity.Status;
+            var oldAssigneeId = entity.AssignedToId;
             using (TransactionScope tx = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
             {
-                entity.UpdateFeedback(dto.LoggedInUserId, dto.Model.FeedbackTypeId, dto.Model.Priority, dto.Model.Title, dto.Model.Description, dto.Model.Status);
+                if (viewer.IsAdmin)
+                {
+                    var assignee = await GetAssigneeAsync(entity, model.AssignedToId);
+                    entity.UpdateByAdmin(dto.LoggedInUserId, model.FeedbackTypeId, model.Priority, model.Title, model.Description, model.Status, assignee, model.DueDate);
+                }
+                else
+                {
+                    entity.UpdateByClient(dto.LoggedInUserId, model.FeedbackTypeId, model.Priority, model.Title, model.Description, model.Status);
+                }
 
                 await _repo.UpdateAsync(entity, entity.Id);
 
                 tx.Complete();
             }
-            if (await IsValidForNotification(dto.LoggedInUserId, entity, status, dto.Model.Status) == false)
+
+            if (entity.AssignedToId != oldAssigneeId)
+                await _ticketNotificationService.AssignedAsync(entity.Id, dto.LoggedInUserId);
+            await _ticketNotificationService.StatusChangedAsync(entity.Id, dto.LoggedInUserId, oldStatus);
+        }
+
+        private async Task<UserDetail?> GetAssigneeAsync(Feedback ticket, int? assignedToId)
+        {
+            // An unchanged assignee is kept even if they have since lost access.
+            if (assignedToId == ticket.AssignedToId) return ticket.AssignedTo;
+            if (assignedToId == null) return null;
+
+            var admins = await _ticketAccessService.GetActiveAdminsAsync();
+            var clientId = ticket.User.RegistrationRequest.ClientId;
+            if (!admins.Any(a => a.UserId == assignedToId && a.CanSee(clientId, ticket.ApplicationId)))
+                throw new InvalidValueException("The selected assignee does not have access to this ticket.");
+            return await _userRepo.GetByIdAsync(assignedToId.Value);
+        }
+
+        public async Task<List<GenericDropdownDto<int, string>>> GetAssigneeOptionsAsync(int? feedbackId, int userId)
+        {
+            var admins = await _ticketAccessService.GetActiveAdminsAsync();
+            if (feedbackId.HasValue)
             {
-                return;
+                await _ticketAccessService.EnsureCanAccessAsync(userId, feedbackId.Value);
+                var ticket = await _repo.GetQueryableWithNoTracking().Where(a => a.Id == feedbackId)
+                    .Select(a => new { a.User.RegistrationRequest.ClientId, a.ApplicationId }).SingleAsync();
+                admins = admins.Where(a => a.CanSee(ticket.ClientId, ticket.ApplicationId)).ToList();
             }
 
-            var (subject, body) = await _emailContentComposerService.ComposeAsync(TemplateType.FeedbackStatusChanged, new FeedbackStatusUpdatedEmailNotificationDto
-            {
-                OldStatus = status,
-                UpdatedDetail = dto.Model
-            });
-            _emailSenderService.SendEmailAsync(new EmailMessageDto
-            {
-                Body = body,
-                Subject = subject,
-                IsHtml = true,
-                To = new List<string> { entity.User.ApplicationUser.Email! }
-            });
+            var ids = admins.Select(a => a.UserId).ToList();
+            return await _userRepo.GetQueryableWithNoTracking().Where(a => ids.Contains(a.Id)).OrderBy(a => a.FullName)
+                .Select(a => new GenericDropdownDto<int, string> { Label = a.FullName, Value = a.Id }).ToListAsync();
         }
 
         public async Task AddCommentAsync(GenericDto<AddFeedbackCommentDto> dto)
         {
-            await _ticketAccessService.EnsureCanAccessAsync(dto.LoggedInUserId, dto.Model.FeedbackId);
+            var viewer = await _ticketAccessService.EnsureCanAccessAsync(dto.LoggedInUserId, dto.Model.FeedbackId);
+            if (dto.Model.IsInternal && !viewer.IsAdmin) throw new UnauthorisedException();
+
             var entity = await _repo.GetByIdAsync(dto.Model.FeedbackId) ?? throw new ItemNotFoundException("Feedback not found.");
             using (TransactionScope tx = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
             {
-                entity.AddComment(dto.Model.Comment, dto.LoggedInUserId);
+                entity.AddComment(dto.Model.Comment, dto.LoggedInUserId, dto.Model.IsInternal);
                 await _repo.UpdateAsync(entity, entity.Id);
 
                 tx.Complete();
             }
 
-
-            if (dto.LoggedInUserId == entity.UserId)
-                return;
-
-            var userNotificationSubscription = await _userNotificationService.GetSetting(entity.UserId, entity.ApplicationId);
-            if (!userNotificationSubscription.NotifyOnCommentMade)
-                return;
-            if (!userNotificationSubscription.FeedbackTypeIds.Contains(entity.FeedbackTypeId))
-                return;
-
-            var (subject, body) = await _emailContentComposerService.ComposeAsync(TemplateType.FeedbackCommentAdded, dto.Model);
-
-            _emailSenderService.SendEmailAsync(new EmailMessageDto
-            {
-                Body = body,
-                Subject = subject,
-                IsHtml = true,
-                To = new List<string> { entity.User.ApplicationUser.Email! }
-            });
+            await _ticketNotificationService.CommentAddedAsync(entity.Id, dto.LoggedInUserId, dto.Model.Comment, dto.Model.IsInternal);
         }
 
         public async Task<List<FeedbackCommentDto>> GetCommentsAsync(int feedbackId, int userId)
         {
-            await _ticketAccessService.EnsureCanAccessAsync(userId, feedbackId);
+            var viewer = await _ticketAccessService.EnsureCanAccessAsync(userId, feedbackId);
             var feedback = await _repo.GetQueryableWithNoTracking().FirstOrDefaultAsync(a => a.Id == feedbackId) ?? throw new ItemNotFoundException("Feedback not found");
 
-            return feedback.Histories.OrderByDescending(a => a.CreatedDate).Select(a => new FeedbackCommentDto
+            return feedback.Histories.Where(a => viewer.IsAdmin || !a.IsInternal).OrderByDescending(a => a.CreatedDate).Select(a => new FeedbackCommentDto
             {
                 Comment = a.Comment,
+                IsInternal = viewer.IsAdmin ? a.IsInternal : null,
                 EnteredDate = a.CreatedDate,
                 EnteredBy = a.User.FullName
             }).ToList();
@@ -303,6 +342,53 @@ namespace FeedbackHub.Domain.Services.Implementations
                 }).ToListAsync();
         }
 
+        public async Task<FeedbackSummaryDto> GetSummaryAsync(GenericDto<FeedbackCountFilterDto> dto)
+        {
+            var viewer = await _ticketAccessService.GetViewerAsync(dto.LoggedInUserId);
+            var visible = _repo.GetQueryableWithNoTracking().Where(viewer.CanView());
+            if (dto.ApplicationId > 0)
+            {
+                visible = visible.Where(a => a.ApplicationId == dto.ApplicationId);
+            }
+
+            var from = dto.Model.FromDate.ToDateTime(TimeOnly.MinValue);
+            var until = dto.Model.ToDate.AddDays(1).ToDateTime(TimeOnly.MinValue);
+            var raised = await visible.Where(a => a.CreatedDate >= from && a.CreatedDate < until)
+                .Select(a => new { a.Status, a.FeedbackTypeId, a.FeedbackType.Type, a.CreatedDate }).ToListAsync();
+
+            // Revisions are stored in UTC, tickets in server time.
+            var fromUtc = from.ToUniversalTime();
+            var untilUtc = until.ToUniversalTime();
+            var resolved = await visible.SelectMany(a => a.Revisions)
+                .Where(a => a.ChangedAt >= fromUtc && a.ChangedAt < untilUtc)
+                .Where(TicketRules.ResolvesTicket)
+                .Select(a => new { a.FeedbackId, a.ChangedAt }).ToListAsync();
+
+            var raisedPerDay = raised.GroupBy(a => DateOnly.FromDateTime(a.CreatedDate)).ToDictionary(a => a.Key, a => a.Count());
+            var resolvedPerDay = resolved.Select(a => new { a.FeedbackId, Date = DateOnly.FromDateTime(DateTime.SpecifyKind(a.ChangedAt, DateTimeKind.Utc).ToLocalTime()) })
+                .Distinct().GroupBy(a => a.Date).ToDictionary(a => a.Key, a => a.Count());
+
+            var summary = new FeedbackSummaryDto
+            {
+                FromDate = dto.Model.FromDate,
+                ToDate = dto.Model.ToDate,
+                Statuses = raised.GroupBy(a => a.Status).Select(a => new FeedbackCountResponseDto { Status = a.Key, Count = a.Count() }).ToList(),
+                Types = raised.GroupBy(a => new { a.FeedbackTypeId, a.Type })
+                    .Select(a => new FeedbackTypeCountDto { FeedbackTypeId = a.Key.FeedbackTypeId, Type = a.Key.Type, Count = a.Count() })
+                    .OrderByDescending(a => a.Count).ThenBy(a => a.Type).ToList(),
+                Trend = Enumerable.Range(0, dto.Model.ToDate.DayNumber - dto.Model.FromDate.DayNumber + 1).Select(dto.Model.FromDate.AddDays)
+                    .Select(a => new FeedbackTrendDto { Date = a, Raised = raisedPerDay.GetValueOrDefault(a), Resolved = resolvedPerDay.GetValueOrDefault(a) }).ToList()
+            };
+
+            if (viewer.IsAdmin)
+            {
+                summary.UnassignedCount = await visible.CountAsync(a => a.Status == TicketStatus.Open && a.AssignedToId == null);
+                summary.OverdueCount = await visible.CountAsync(TicketRules.OverdueOn(DateOnly.FromDateTime(DateTime.Today)));
+            }
+
+            return summary;
+        }
+
         public async Task<List<BoardFeedbackDto>> GetBoardFeedbacksAsync(GenericDto<BoardFeedbackFilterDto> dto)
         {
             var feedbacksQueryable = _repo.GetQueryable().Where(a => a.Status != TicketStatus.OnHold);
@@ -346,6 +432,9 @@ namespace FeedbackHub.Domain.Services.Implementations
                     Status = b.Status,
                     RaisedBy = b.User.FullName,
                     RaisedDate = b.CreatedDate,
+                    Priority = b.Priority,
+                    AssignedTo = b.AssignedTo == null ? null : b.AssignedTo.FullName,
+                    DueDate = b.DueDate,
                     FeedbackType = new FeedbackTypeDto
                     {
                         Id = b.FeedbackTypeId,
@@ -360,7 +449,7 @@ namespace FeedbackHub.Domain.Services.Implementations
 
         public async Task<List<FeedbackRevisionDto>> GetRevisionsAsync(int feedbackId, int userId)
         {
-            await _ticketAccessService.EnsureCanAccessAsync(userId, feedbackId);
+            var viewer = await _ticketAccessService.EnsureCanAccessAsync(userId, feedbackId);
             var feedback = await _repo.GetQueryable()
                 .Include(a => a.Revisions)
                 .ThenInclude(a => a.ChangedFields)
@@ -371,74 +460,35 @@ namespace FeedbackHub.Domain.Services.Implementations
                 Id = a.Id,
                 FeedbackId = a.FeedbackId,
                 ChangedBy = a.User.FullName,
-                ChangedAt = a.ChangedAt,
-                ChangedFields = a.ChangedFields.Select(b => new FeedbackChangedFieldDto
+                // Stored in UTC; marked as such so browsers show it in local time.
+                ChangedAt = DateTime.SpecifyKind(a.ChangedAt, DateTimeKind.Utc),
+                ChangedFields = a.ChangedFields.Where(b => viewer.IsAdmin || !TicketRules.AdminOnlyFields.Contains(b.FieldName)).Select(b => new FeedbackChangedFieldDto
                 {
                     FieldName = b.FieldName,
                     OldValue = b.OldValue,
                     NewValue = b.NewValue,
                     DisplayName = b.GetDisplayName()
                 }).ToList()
-            }).ToList();
+            }).Where(a => a.ChangedFields.Count > 0).ToList();
         }
 
         public async Task UpdateStatusAsync(GenericDto<FeedbackStatusUpdateDto> dto)
         {
-            await _ticketAccessService.EnsureCanAccessAsync(dto.LoggedInUserId, dto.Model.FeedbackId);
+            var viewer = await _ticketAccessService.EnsureCanAccessAsync(dto.LoggedInUserId, dto.Model.FeedbackId);
             var entity = await _repo.GetByIdAsync(dto.Model.FeedbackId) ?? throw new ItemNotFoundException("Feedback not found.");
 
-            var status = entity.Status;
+            var oldStatus = entity.Status;
             using (TransactionScope tx = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
             {
-                entity.UpdateStatus(dto.LoggedInUserId, dto.Model.NewStatus);
+                if (viewer.IsAdmin) entity.UpdateStatus(dto.LoggedInUserId, dto.Model.NewStatus);
+                else entity.UpdateStatusByClient(dto.LoggedInUserId, dto.Model.NewStatus);
 
                 await _repo.UpdateAsync(entity, entity.Id);
 
                 tx.Complete();
             }
 
-            if (await IsValidForNotification(dto.LoggedInUserId, entity, status, dto.Model.NewStatus) == false)
-            {
-                return;
-            }
-
-
-            var (subject, body) = await _emailContentComposerService.ComposeAsync(TemplateType.FeedbackStatusChanged, new FeedbackStatusUpdatedEmailNotificationDto
-            {
-                OldStatus = status,
-                UpdatedDetail = new FeedbackUpdateDto
-                {
-                    Id = entity.Id,
-                    FeedbackTypeId = entity.FeedbackTypeId,
-                    Title = entity.Title,
-                    Status = dto.Model.NewStatus,
-                    Priority = entity.Priority,
-                    Description = entity.Description
-                }
-            });
-            _emailSenderService.SendEmailAsync(new EmailMessageDto
-            {
-                Body = body,
-                Subject = subject,
-                IsHtml = true,
-                To = new List<string> { entity.User.ApplicationUser.Email! }
-            });
-        }
-
-        private async Task<bool> IsValidForNotification(int userId, Feedback entity, TicketStatus oldStatus, TicketStatus newStatus)
-        {
-            if (userId == entity.UserId || newStatus == oldStatus)
-                return false;
-            var userNotificationSubscription = await _userNotificationService.GetSetting(entity.UserId, entity.ApplicationId);
-            if (!userNotificationSubscription.NotifyOnStatusChange)
-                return false;
-            if (!userNotificationSubscription.FeedbackTypeIds.Contains(entity.FeedbackTypeId))
-                return false;
-
-            if (!userNotificationSubscription.TriggerStates.Contains(NotificationTriggerStateLevel.AllChanges) && !userNotificationSubscription.TriggerStates.Select(a => (int)a).Contains((int)entity.Status))
-                return false;
-
-            return true;
+            await _ticketNotificationService.StatusChangedAsync(entity.Id, dto.LoggedInUserId, oldStatus);
         }
 
         public async Task LinkFeedbackAsync(GenericDto<LinkFeedbackDto> dto)
@@ -490,7 +540,7 @@ namespace FeedbackHub.Domain.Services.Implementations
         public async Task<FeedbackBasicDetailDto> GetByTicketIdAsync(int ticketId, int userId)
         {
             var viewer = await _ticketAccessService.GetViewerAsync(userId);
-            var feedback = await _repo.GetQueryable().Where(a => a.TicketId == ticketId).Where(viewer.CanView()).Select(MapToFeedbackBasicDetail()).FirstOrDefaultAsync()
+            var feedback = await _repo.GetQueryable().Where(a => a.TicketId == ticketId).Where(viewer.CanView()).Select(MapToFeedbackBasicDetail(viewer.IsAdmin)).FirstOrDefaultAsync()
                 ?? throw new ItemNotFoundException("Ticket not found.");
 
             return feedback;

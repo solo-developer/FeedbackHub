@@ -5,7 +5,7 @@ import './../styles/FullScreenLoader.css';
 const FullScreenLoader: React.FC = () => {
   return (
     <div className="fullscreen-loader">
-      <ClipLoader size={60} color="#0d6efd" />
+      <ClipLoader size={60} color="#1a5488" />
     </div>
   );
 };

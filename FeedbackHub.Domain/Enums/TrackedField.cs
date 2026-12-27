@@ -20,6 +20,12 @@ namespace FeedbackHub.Domain.Enums
         Status,
 
         [Display(Name = "Linked Ticket")]
-        LinkedTicket
+        LinkedTicket,
+
+        [Display(Name = "Assignee")]
+        AssignedTo,
+
+        [Display(Name = "Due Date")]
+        DueDate
     }
 }

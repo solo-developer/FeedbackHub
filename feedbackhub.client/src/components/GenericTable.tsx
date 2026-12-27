@@ -14,7 +14,6 @@ import {
   getFilteredRowModel,
   SortingState,
 } from '@tanstack/react-table';
-import 'bootstrap/dist/css/bootstrap.min.css';
 import * as XLSX from 'xlsx';
 
 
@@ -46,6 +45,9 @@ interface GenericTableProps<T> {
   onSortChange?: (sortedColumn: { id: string; desc: boolean }) => void;
 
   getRowId?: (row: T) => string | number;
+  /** Adds a checkbox to each row; read the choice with getSelectedIds. */
+  selectable?: boolean;
+  onRowClick?: (row: T) => void;
 }
 
 export interface GenericTableHandle {
@@ -64,6 +66,8 @@ const GenericTable = forwardRef(<T extends object>(
     renderFilters,
     exportProps,
     onSortChange,
+    selectable = false,
+    onRowClick,
     getRowId = (row: T) => {
       if (!(row as any)._internalId) {
         (row as any)._internalId = crypto.randomUUID();
@@ -76,12 +80,9 @@ const GenericTable = forwardRef(<T extends object>(
   const [sorting, setSorting] = useState<SortingState>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string | number>>(new Set());
   const [globalFilter, setGlobalFilter] = useState('');
-  const [currentPageSize, setCurrentPageSize] = useState(pageSize);
-  const [currentPageIndex, setCurrentPageIndex] = useState(
-    paginationType === 'server' && serverPaginationProps
-      ? serverPaginationProps.currentPage - 1
-      : 0
-  );
+  // With server paging the page owns the position, so the table always shows what was fetched.
+  const currentPageSize = pageSize;
+  const currentPageIndex = (serverPaginationProps?.currentPage ?? 1) - 1;
 
   const totalCount =
     paginationType === 'server'
@@ -94,7 +95,7 @@ const GenericTable = forwardRef(<T extends object>(
       : undefined;
 
   const updatedColumns: ColumnDef<T, any>[] = [
-    {
+    ...(selectable ? [{
       id: '_select',
       header: ({ table }) => {
         const allSelected = table.getRowModel().rows.every(row =>
@@ -146,8 +147,8 @@ const GenericTable = forwardRef(<T extends object>(
           />
         );
       },
-    },
-    ...columns.map(column => ({
+    } as ColumnDef<T, any>] : []),
+    ...columns.filter((column: any) => !column.exportOnly).map(column => ({
       ...column,
       enableSorting: column.enableSorting ?? false,
     })),
@@ -230,10 +231,7 @@ const GenericTable = forwardRef(<T extends object>(
 
   const handlePageSizeChange = (size: number) => {
     if (paginationType === 'server' && serverPaginationProps) {
-      setCurrentPageSize(size);
-      setCurrentPageIndex(0);
       serverPaginationProps.onPageSizeChange?.(size);
-      serverPaginationProps.onPageChange(1);
     } else {
       table.setPageSize(size);
     }
@@ -243,7 +241,6 @@ const GenericTable = forwardRef(<T extends object>(
     if (paginationType === 'server' && serverPaginationProps) {
       if (currentPageIndex > 0) {
         const newPage = currentPageIndex; // 0-based to 1-based
-        setCurrentPageIndex(newPage - 1);
         serverPaginationProps.onPageChange(newPage);
       }
     } else {
@@ -254,8 +251,7 @@ const GenericTable = forwardRef(<T extends object>(
   const handleNextPage = () => {
     if (paginationType === 'server' && serverPaginationProps) {
       const newPage = currentPageIndex + 2;
-      if (newPage <= totalPages) {
-        setCurrentPageIndex(newPage - 1);
+      if (newPage <= (totalPages ?? 1)) {
         serverPaginationProps.onPageChange(newPage);
       }
     } else {
@@ -263,147 +259,81 @@ const GenericTable = forwardRef(<T extends object>(
     }
   };
 
+  const rows = table.getRowModel().rows;
+  const canExport = exportProps?.enableExporting == true || paginationType == 'client';
+  const canSearch = paginationType === 'client' && enablePagination;
+  const pageCount = (paginationType === 'server' ? totalPages : table.getPageCount()) || 1;
+
+  const handleRowClick = (e: React.MouseEvent, row: T) => {
+    // Buttons and links inside the row keep their own action.
+    if (!(e.target as Element).closest('a, button, input, [role=button]')) onRowClick?.(row);
+  };
+
   return (
-    <div className="container-fluid w-100">
-      <div className="mb-3 d-flex justify-content-between">
-        {renderFilters && <div>{renderFilters()}</div>}
-
-      </div>
-
+    <div>
       {renderFilters && <div className="mb-3">{renderFilters()}</div>}
-      <div className="mb-2 d-flex justify-content-end">
-        {(exportProps?.enableExporting == true || paginationType == 'client') &&
-          <button className="btn btn-success btn-sm me-2" onClick={handleExport}>
-            Export to Excel
-          </button>
-        }
-        {paginationType === 'client' && enablePagination && (
+      {(canExport || canSearch) && (
+        <div className="mb-2 d-flex justify-content-end gap-2">
+          {canSearch && (
+            <input
+              type="search"
+              className="form-control form-control-sm me-auto"
+              style={{ maxWidth: '18rem' }}
+              aria-label="Search"
+              placeholder="Search..."
+              value={globalFilter ?? ''}
+              onChange={e => setGlobalFilter(e.target.value)}
+            />
+          )}
+          {canExport && (
+            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={handleExport}>Export to Excel</button>
+          )}
+        </div>
+      )}
 
-          <input
-            type="text"
-            className="form-control form-control-sm w-25"
-            placeholder="Search..."
-            value={globalFilter ?? ''}
-            onChange={e => setGlobalFilter(e.target.value)}
-          />
-
-        )}
-
+      <div className={`table-responsive ${isLoading ? 'fh-loading' : ''}`} aria-busy={isLoading}>
+        <table className={`table ${onRowClick ? 'table-hover' : ''}`}>
+          <thead>
+            {table.getHeaderGroups().map(headerGroup => (
+              <tr key={headerGroup.id}>
+                {headerGroup.headers.map(header => (
+                  <th key={header.id} role={header.column.getCanSort() ? 'button' : undefined} onClick={header.column.getToggleSortingHandler()}>
+                    {flexRender(header.column.columnDef.header, header.getContext())}
+                    {header.column.getIsSorted() && (header.column.getIsSorted() === 'desc' ? ' ↓' : ' ↑')}
+                  </th>
+                ))}
+              </tr>
+            ))}
+          </thead>
+          <tbody>
+            {rows.length === 0 ? (
+              <tr><td colSpan={updatedColumns.length} className="fh-empty">{isLoading ? 'Loading...' : 'Nothing to show here.'}</td></tr>
+            ) : (
+              rows.map(row => (
+                <tr key={row.id} className={onRowClick ? 'fh-row-link' : ''} onClick={e => handleRowClick(e, row.original)}>
+                  {row.getVisibleCells().map(cell => <td key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>)}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
       </div>
 
-      {isLoading ? (
-        <div className="text-center">
-          <p>Loading data...</p>
+      {enablePagination && (
+        <div className="fh-table-foot">
+          <label className="d-flex align-items-center gap-2 fh-sub">
+            Rows per page
+            <select className="form-select form-select-sm w-auto" value={pagination.pageSize} onChange={e => handlePageSizeChange(Number(e.target.value))}>
+              {[5, 10, 20, 50].map(size => <option key={size} value={size}>{size}</option>)}
+            </select>
+          </label>
+          <span className="fh-sub">Showing {pageStart}–{pageEnd} of {filteredTotal}</span>
+          <div className="d-flex align-items-center gap-2">
+            <button type="button" className="btn btn-sm btn-outline-secondary" onClick={handlePreviousPage} disabled={pagination.pageIndex === 0}>Previous</button>
+            <span className="fh-sub">Page {pagination.pageIndex + 1} of {pageCount}</span>
+            <button type="button" className="btn btn-sm btn-outline-secondary" onClick={handleNextPage} disabled={pagination.pageIndex + 1 >= pageCount}>Next</button>
+          </div>
         </div>
-      ) : (
-        <>
-          <table className="table table-bordered table-hover table-responsive">
-            <thead className="thead-dark">
-              {table.getHeaderGroups().map(headerGroup => (
-                <tr key={headerGroup.id}>
-                  {headerGroup.headers.map(header => (
-                    <th
-                      key={header.id}
-                      {...{
-                        className: header.column.getCanSort() ? 'cursor-pointer' : '',
-                        onClick: header.column.getToggleSortingHandler(),
-                      }}
-                    >
-                      <small>
-                        {flexRender(header.column.columnDef.header, header.getContext())}
-                        {header.column.getCanSort() && (
-                          <span>
-                            {header.column.getIsSorted()
-                              ? header.column.getIsSorted() === 'desc'
-                                ? ' ↓'
-                                : ' ↑'
-                              : ''}
-                          </span>
-                        )}
-                      </small>
-                    </th>
-                  ))}
-                </tr>
-              ))}
-            </thead>
-            <tbody>
-              {table.getRowModel().rows.length === 0 ? (
-                <tr>
-                  <td colSpan={columns.length + 1} className="text-center">
-                    No data found
-                  </td>
-                </tr>
-              ) : (
-                table.getRowModel().rows.map(row => (
-                  <tr key={row.id} className="text-sm">
-                    {row.getVisibleCells().map(cell => (
-                      <td key={cell.id}>
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </td>
-                    ))}
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-
-          {enablePagination && (
-            <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
-              <div className="d-flex align-items-center gap-2">
-                <span className="small">Rows per page:</span>
-                {[5, 10, 20, 50].map(size => (
-                  <button
-                    key={size}
-                    className={`btn btn-sm ${pagination.pageSize === size ? 'btn-primary' : 'btn-outline-primary'
-                      }`}
-                    onClick={() => handlePageSizeChange(size)}
-                  >
-                    {size}
-                  </button>
-                ))}
-              </div>
-
-              <div className="text-muted small text-center flex-grow-1">
-                Showing {pageStart}–{pageEnd} of {filteredTotal} entries
-              </div>
-
-              <div className="d-flex align-items-center gap-2">
-                <button
-                  className="btn btn-sm btn-outline-primary"
-                  onClick={handlePreviousPage}
-                  disabled={
-                    paginationType === 'server'
-                      ? currentPageIndex === 0
-                      : !table.getCanPreviousPage()
-                  }
-                >
-                  Previous
-                </button>
-                <span className="small">
-                  Page{' '}
-                  {paginationType === 'server'
-                    ? currentPageIndex + 1
-                    : pagination.pageIndex + 1}{' '}
-                  of{' '}
-                  {paginationType === 'server'
-                    ? totalPages
-                    : table.getPageCount()}
-                </span>
-                <button
-                  className="btn btn-sm btn-outline-primary"
-                  onClick={handleNextPage}
-                  disabled={
-                    paginationType === 'server'
-                      ? currentPageIndex + 1 >= (totalPages ?? 1)
-                      : !table.getCanNextPage()
-                  }
-                >
-                  Next
-                </button>
-              </div>
-            </div>
-          )}
-        </>
       )}
     </div>
   );

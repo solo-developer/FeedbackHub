@@ -13,6 +13,9 @@ namespace FeedbackHub.Domain.Services.Interface
         Task<FeedbackDetailDto> GetByIdAsync(int id, int userId);
         Task<FeedbackBasicDetailDto> GetByTicketIdAsync(int ticketId, int userId);
 
+        /// <summary>Active admins who can be assigned: to the given ticket, or to any ticket when none is given.</summary>
+        Task<List<GenericDropdownDto<int, string>>> GetAssigneeOptionsAsync(int? feedbackId, int userId);
+
         Task AddCommentAsync(GenericDto<AddFeedbackCommentDto> dto);
         Task<List<BoardFeedbackDto>> GetBoardFeedbacksAsync(GenericDto<BoardFeedbackFilterDto> dto);
         Task<List<BoardFeedbackDto>> GetBoardBacklogsAsync(GenericDto<BoardFeedbackFilterDto> dto);
@@ -22,6 +25,7 @@ namespace FeedbackHub.Domain.Services.Interface
 
         Task AddAttachmentsAsync(GenericDto<SaveFeedbackAttachmentDto> dto);
         Task<List<FeedbackCountResponseDto>> GetFeedbackCountAsync(GenericDto<FeedbackCountFilterDto> request);
+        Task<FeedbackSummaryDto> GetSummaryAsync(GenericDto<FeedbackCountFilterDto> request);
 
         Task<List<FeedbackRevisionDto>> GetRevisionsAsync(int feedbackId, int userId);
 

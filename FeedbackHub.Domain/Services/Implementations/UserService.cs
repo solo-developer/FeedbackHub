@@ -55,11 +55,13 @@ namespace FeedbackHub.Domain.Services.Implementations
             }
         }
 
-        public async Task CreateAdminUserAsync(CreateUserDto dto)
+        public async Task CreateAdminUserAsync(GenericDto<CreateUserDto> request)
         {
+            await EnsureCanManageAdminAccessAsync(request.LoggedInUserId);
+            var dto = request.Model;
             using (TransactionScope tx = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
             {
-                var userDetail = UserDetail.CreateAdminUser(dto.FullName, dto.Email, dto.Accesses);
+                var userDetail = UserDetail.CreateAdminUser(dto.FullName, dto.Email, dto.Accesses, dto.CanViewAllTickets);
 
                 var appUser = userDetail.ApplicationUser;
                 var result = await _userManager.CreateAsync(appUser, dto.Password);
@@ -92,6 +94,7 @@ namespace FeedbackHub.Domain.Services.Implementations
             {
                 var user = await _userRepo.GetByIdAsync(id) ?? throw new ItemNotFoundException("User not found.");
 
+                await EnsureNotLastFullAdminAsync(user);
                 user.MarkDeleted();
                 await _userRepo.UpdateAsync(user, id);
                 tx.Complete();
@@ -134,6 +137,12 @@ namespace FeedbackHub.Domain.Services.Implementations
                 Client = a.RegistrationRequest == null ? string.Empty : a.RegistrationRequest.Client.Name,
                 ClientId = a.RegistrationRequest == null ? null : a.RegistrationRequest.ClientId,
                 IsDeleted = a.IsDeleted,
+                CanViewAllTickets = a.CanViewAllTickets,
+                Accesses = a.AllowedApplications.GroupBy(b => b.ClientId).Select(b => new AdminUserApplicationAccessDto
+                {
+                    ClientId = b.Key,
+                    ApplicationIds = b.Select(c => c.ApplicationId).ToList()
+                }).ToList(),
                 Applications = a.AllowedApplications.Select(b => new ApplicationDto
                 {
                     Id = b.ApplicationId,
@@ -271,6 +280,7 @@ namespace FeedbackHub.Domain.Services.Implementations
             {
                 var user = await _userRepo.GetByIdAsync(dto.UserId) ?? throw new ItemNotFoundException("User not found.");
 
+                if (!user.IsClientUser) throw new InvalidValueException("Use the admin access settings for admin users.");
                 var allowedApplications = user.AllowedApplications.ToList();
                 _userApplicationAccessRepo.DeleteRange(allowedApplications);
                
@@ -283,6 +293,45 @@ namespace FeedbackHub.Domain.Services.Implementations
 
                 tx.Complete();
             }
+        }
+
+        public async Task UpdateAdminAccessAsync(GenericDto<UpdateAdminAccessDto> dto)
+        {
+            await EnsureCanManageAdminAccessAsync(dto.LoggedInUserId);
+            using (TransactionScope tx = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
+            {
+                var user = await _userRepo.GetByIdAsync(dto.Model.UserId) ?? throw new ItemNotFoundException("User not found.");
+                if (user.IsClientUser) throw new InvalidValueException("This user is not an admin.");
+                if (!dto.Model.CanViewAllTickets) await EnsureNotLastFullAdminAsync(user);
+
+                user.SetCanViewAllTickets(dto.Model.CanViewAllTickets);
+                _userApplicationAccessRepo.DeleteRange(user.AllowedApplications.ToList());
+                foreach (var access in dto.Model.Accesses)
+                {
+                    foreach (var applicationId in access.ApplicationIds.Distinct())
+                    {
+                        user.Subscribe(access.ClientId, applicationId);
+                    }
+                }
+                await _userRepo.UpdateAsync(user, user.Id);
+                tx.Complete();
+            }
+        }
+
+        // Otherwise a restricted admin could lift their own restriction, or create an unrestricted admin.
+        private async Task EnsureCanManageAdminAccessAsync(int userId)
+        {
+            var user = await _userRepo.GetByIdAsync(userId);
+            if (user is null || user.IsDeleted || user.IsClientUser || !user.CanViewAllTickets)
+                throw new UnauthorisedException("Only admins who can view all tickets can add admins or change their access.");
+        }
+
+        private async Task EnsureNotLastFullAdminAsync(UserDetail user)
+        {
+            if (user.IsClientUser || user.IsDeleted || !user.CanViewAllTickets) return;
+            var anotherExists = await _userRepo.GetQueryableWithNoTracking()
+                .AnyAsync(a => a.Id != user.Id && a.RegistrationRequestId == null && !a.IsDeleted && a.CanViewAllTickets);
+            if (!anotherExists) throw new InvalidValueException("At least one admin must be able to view all tickets.");
         }
 
         public async Task UpdateAvatarAsync(GenericDto<UpdateAvatarDto> dto)

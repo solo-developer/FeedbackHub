@@ -6,5 +6,6 @@
         last7,
         last15,
         last30,
+        last90,
     }
 }

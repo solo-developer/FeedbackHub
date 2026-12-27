@@ -42,11 +42,12 @@ namespace FeedbackHub.Domain.Entities
 
         }
 
-        public static UserDetail CreateAdminUser(string fullName, Email email, List<AdminUserApplicationAccessDto> accesses)
+        public static UserDetail CreateAdminUser(string fullName, Email email, List<AdminUserApplicationAccessDto> accesses, bool canViewAllTickets)
         {
             var userDetail = new UserDetail
             {
                 FullName = fullName,
+                CanViewAllTickets = canViewAllTickets,
                 ApplicationUser = new ApplicationUser
                 {
                     UserName = email.Value,
@@ -69,6 +70,11 @@ namespace FeedbackHub.Domain.Entities
         public int AppUserId { get;private set; }
         public bool IsDeleted { get; private set; }
 
+        /// <summary>Admins only. When false, the admin sees just the clients and applications in <see cref="AllowedApplications"/>.</summary>
+        public bool CanViewAllTickets { get; private set; } = true;
+
+        public bool IsClientUser => RegistrationRequestId != null;
+
         public string? AvatarUrl { get;private set; }
 
         public int? RegistrationRequestId { get; private set; }
@@ -84,6 +90,11 @@ namespace FeedbackHub.Domain.Entities
         public void MarkDeleted()
         {
             this.IsDeleted = true;
+        }
+
+        public void SetCanViewAllTickets(bool canViewAllTickets)
+        {
+            this.CanViewAllTickets = canViewAllTickets;
         }
 
         public void UndoDelete()

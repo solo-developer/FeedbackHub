@@ -67,12 +67,9 @@ const ConsumerProfilePage: React.FC = () => {
     };
 
     return (
-        <div className="min-vh-100 d-flex align-items-center justify-content-center bg-light">
-            <div
-                className="shadow-lg rounded p-4 bg-white"
-                style={{ maxWidth: 500, width: "100%" }}
-            >
-                <h2 className="text-center mb-4">My Profile</h2>
+        <>
+            <div className="fh-page-head"><h1>My Profile</h1></div>
+            <div className="card p-4" style={{ maxWidth: 500 }}>
 
                 <div
                     className="rounded-circle mx-auto mb-3"
@@ -80,7 +77,7 @@ const ConsumerProfilePage: React.FC = () => {
                         width: 150,
                         height: 150,
                         overflow: "hidden",
-                        border: "4px solid #0d6efd",
+                        border: "3px solid var(--fh-orange)",
                         backgroundColor: "#f0f0f0",
                     }}
                 >
@@ -117,22 +114,14 @@ const ConsumerProfilePage: React.FC = () => {
                     {uploading ? "Saving..." : "Save Avatar"}
                 </button>
 
-                <ul className="list-unstyled fs-5">
-                    <li>
-                        <strong>Name:</strong> <small> {name}</small>
-                    </li>
-                    <li>
-                        <strong>Email:</strong> <small>{email}</small> 
-                    </li>
-                    <li>
-                        <strong>Client:</strong> <small>{client}</small>
-                    </li>
-                    <li>
-                        <strong>Applications:</strong><small>{applications.join(", ")}</small> 
-                    </li>
-                </ul>
+                <dl className="fh-facts">
+                    <dt>Name</dt><dd>{name}</dd>
+                    <dt>Email</dt><dd>{email}</dd>
+                    <dt>Client</dt><dd>{client}</dd>
+                    <dt>Applications</dt><dd>{applications.join(", ")}</dd>
+                </dl>
             </div>
-        </div>
+        </>
     );
 };
 

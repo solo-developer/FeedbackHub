@@ -25,7 +25,8 @@ const NotificationSetting: React.FC = () => {
     }, []);
 
     useEffect(() => {
-        fetchEmailSubscriptions();
+        // Preferences are per application, so wait until it is known.
+        if (selectedApp) fetchEmailSubscriptions();
     }, [selectedApp]);
 
     const fetchFeedbackTypes = async () => {

@@ -3,6 +3,7 @@ export interface CreateAdminUserDto{
     Email : string;
     Password : string;
     ConfirmPassword: string;
+    CanViewAllTickets : boolean;
     Accesses : AdminUserApplicationAccessDto[];
 }
 

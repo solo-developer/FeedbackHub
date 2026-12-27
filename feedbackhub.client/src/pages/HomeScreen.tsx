@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import api from '../utils/HttpMiddleware';
 import { useToast } from '../contexts/ToastContext';
 import { isSuccess, parseMessage, parseData, parseResponseType } from '../utils/HttpResponseParser';
 import { LoginResponseDto } from '../types/account/LoginResponseDto';
 import { useAuth } from "../contexts/AuthContext";
 import { jwtDecode } from 'jwt-decode';
-import styles from '../styles/LoginStyle';
+import { AuthLayout } from '../components/Brand';
 
 const HomeScreenPage: React.FC = () => {
   const [username, setUsername] = useState("");
@@ -17,10 +17,6 @@ const HomeScreenPage: React.FC = () => {
   const { showToast } = useToast();
   const navigate = useNavigate();
   const { setAuthState } = useAuth();
-
-  const requestRegistration = () => {
-    navigate('/register');
-  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,40 +61,23 @@ const HomeScreenPage: React.FC = () => {
   };
 
   return (
-    <div style={styles.mainContainer}>
-      {/* Left Section */}
-      <div style={styles.leftSection}>
+    <AuthLayout>
+      <h2>Log in</h2>
+      {error && <div className="alert alert-danger" role="alert">{error}</div>}
+      <form id="login-form" onSubmit={handleLogin} className="d-grid gap-3">
         <div>
-          <img
-            src="/FeedbackHub-icon.png"
-            alt="FeedbackHub Logo"
-            style={{ width: '150px', marginBottom: '20px' }}
-          />
-          <h1 style={styles.heading}>Client Feedback Portal</h1>
-          <p style={styles.description}>
-            Track your feedback, stay updated on changes, and communicate directly with the development team. We value your input!
-          </p>
+          <label className="form-label" htmlFor="login-email">Email</label>
+          <input id="login-email" type="email" autoComplete="username" required className="form-control form-control-lg" value={username} onChange={(e) => setUsername(e.target.value)} />
         </div>
-      </div>
-
-      {/* Right Section */}
-      <div style={styles.rightSection}>
-        <h2 style={styles.subHeading}>Login to Your Account</h2>
-        <form id="login-form" onSubmit={handleLogin} style={styles.form}>
-          <input type="email" placeholder="Email" required style={styles.input} value={username}
-            onChange={(e) => setUsername(e.target.value)} />
-          <input type="password" placeholder="Password" required style={styles.input} value={password}
-            onChange={(e) => setPassword(e.target.value)} />
-          <button type="submit" style={styles.button}>Login</button>
-        </form>
-
-        <a href="#" onClick={requestRegistration} style={styles.forgotPassword}>
-          Request Registration
-        </a>
-      </div>
-    </div>
+        <div>
+          <label className="form-label" htmlFor="login-password">Password</label>
+          <input id="login-password" type="password" autoComplete="current-password" required className="form-control form-control-lg" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </div>
+        <button type="submit" className="btn btn-primary btn-lg" disabled={isLoading}>{isLoading ? 'Logging in...' : 'Log in'}</button>
+      </form>
+      <p className="mt-4 mb-0 text-secondary">New here? <Link to="/register">Request registration</Link></p>
+    </AuthLayout>
   );
 };
 
 export default HomeScreenPage;
-

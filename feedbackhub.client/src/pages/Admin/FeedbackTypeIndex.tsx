@@ -160,7 +160,7 @@ const FeedbackTypeIndexPage: React.FC = () => {
 
     const modalFooter = (
         <div>
-            <button onClick={closeModal} style={{ marginRight: '10px' }} className='pull-left'>
+            <button onClick={closeModal} className='btn btn-outline-secondary'>
                 Cancel
             </button>
             <button onClick={saveFeedbackType} className='btn btn-primary'>Save Changes</button>
@@ -168,7 +168,7 @@ const FeedbackTypeIndexPage: React.FC = () => {
     );
     return (
         <>
-            <PagePanel title='Feedback Type Setup' headerContent={headerContent}>
+            <PagePanel title='Feedback Types' headerContent={headerContent}>
                 <GenericTable columns={columns} data={data} isLoading={isLoading} enablePagination={true} exportProps={
                     {
                         enableExporting :true,

@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import styles from '../../styles/LoginStyle';
+import { AuthLayout } from '../../components/Brand';
 import { RegistrationSaveRequestDto } from '../../types/account/RegistrationSaveRequestDto';
 import { ClientDto } from '../../types/client/ClientDto';
 import { fetchClients } from '../../services/ClientService';
 import { useToast } from '../../contexts/ToastContext';
 import { requestRegistration } from '../../services/RegistrationService';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 const RegistrationPage: React.FC = () => {
     const { showToast } = useToast();
@@ -82,97 +82,78 @@ const RegistrationPage: React.FC = () => {
     };
 
     return (
-        <div style={styles.mainContainer}>
-            {/* Left Section */}
-            <div style={styles.leftSection}>
-                <div>
-                    <h1 style={styles.heading}>Client Feedback Portal</h1>
-                    <p style={styles.description}>
-                        Track your feedback, stay updated on changes, and communicate directly with the development team. We value your input!
-                    </p>
+        <AuthLayout>
+            <h2>Request registration</h2>
+            <form onSubmit={handleSubmit}>
+                {/* Client Dropdown */}
+                <div className="mb-3">
+                    <label htmlFor="clientId" className="form-label">Client</label>
+                    <select
+                        id="clientId"
+                        name="ClientId"
+                        className="form-select"
+                        value={formData.ClientId}
+                        onChange={handleChange}
+                        required
+                    >
+                        <option value={0}>-- Select Client --</option>
+                        {clients.map((client) => (
+                            <option key={client.Id} value={client.Id}>
+                                {client.Name}
+                            </option>
+                        ))}
+                    </select>
+                    {errors.clientId && (
+                        <div className="text-danger small">{errors.clientId}</div>
+                    )}
                 </div>
-            </div>
 
-            {/* Right Section */}
-            {/* Right Section: Registration Form */}
-            <div style={styles.rightSection}>
-                <div className="card shadow-sm w-100" style={{ maxWidth: '500px' }}>
-                    <div className="card-body">
-                        <h3 className="card-title text-center mb-4 text-primary">Register</h3>
-                        <form onSubmit={handleSubmit}>
-                            {/* Client Dropdown */}
-                            <div className="mb-3">
-                                <label htmlFor="clientId" className="form-label">Client</label>
-                                <select
-                                    id="clientId"
-                                    name="ClientId"
-                                    className="form-select"
-                                    value={formData.ClientId}
-                                    onChange={handleChange}
-                                    required
-                                >
-                                    <option value={0}>-- Select Client --</option>
-                                    {clients.map((client) => (
-                                        <option key={client.Id} value={client.Id}>
-                                            {client.Name}
-                                        </option>
-                                    ))}
-                                </select>
-                                {errors.clientId && (
-                                    <div className="text-danger small">{errors.clientId}</div>
-                                )}
-                            </div>
-
-                            {/* Full Name */}
-                            <div className="mb-3">
-                                <label htmlFor="fullName" className="form-label">Full Name</label>
-                                <input
-                                    type="text"
-                                    id="fullName"
-                                    name="FullName"
-                                    className="form-control"
-                                    placeholder="Enter your full name"
-                                    value={formData.FullName}
-                                    onChange={handleChange}
-                                    required
-                                />
-                                {errors.fullName && (
-                                    <div className="text-danger small">{errors.fullName}</div>
-                                )}
-                            </div>
-
-                            {/* Email */}
-                            <div className="mb-3">
-                                <label htmlFor="email" className="form-label">Email</label>
-                                <input
-                                    type="email"
-                                    id="email"
-                                    name="Email"
-                                    className="form-control"
-                                    placeholder="Enter your email"
-                                    value={formData.Email}
-                                    onChange={handleChange}
-                                    required
-                                />
-                                {errors.email && (
-                                    <div className="text-danger small">{errors.email}</div>
-                                )}
-                            </div>
-
-                            {/* Submit */}
-                            <div className="d-grid">
-                                <button type="submit" className="btn btn-primary">
-                                    Register
-                                </button>
-                            </div>
-                        </form>
-                    </div>
+                {/* Full Name */}
+                <div className="mb-3">
+                    <label htmlFor="fullName" className="form-label">Full Name</label>
+                    <input
+                        type="text"
+                        id="fullName"
+                        name="FullName"
+                        className="form-control"
+                        placeholder="Enter your full name"
+                        value={formData.FullName}
+                        onChange={handleChange}
+                        required
+                    />
+                    {errors.fullName && (
+                        <div className="text-danger small">{errors.fullName}</div>
+                    )}
                 </div>
-            </div>
 
-        </div>
+                {/* Email */}
+                <div className="mb-3">
+                    <label htmlFor="email" className="form-label">Email</label>
+                    <input
+                        type="email"
+                        id="email"
+                        name="Email"
+                        className="form-control"
+                        placeholder="Enter your email"
+                        value={formData.Email}
+                        onChange={handleChange}
+                        required
+                    />
+                    {errors.email && (
+                        <div className="text-danger small">{errors.email}</div>
+                    )}
+                </div>
+
+                {/* Submit */}
+                <div className="d-grid">
+                    <button type="submit" className="btn btn-primary">
+                        Register
+                    </button>
+                </div>
+            </form>
+            <p className="mt-4 mb-0 text-secondary">Already registered? <Link to="/login">Log in</Link></p>
+        </AuthLayout>
     );
 };
 
 export default RegistrationPage;
-

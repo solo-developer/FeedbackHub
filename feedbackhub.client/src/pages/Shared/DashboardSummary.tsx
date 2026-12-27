@@ -1,0 +1,93 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { filterLabels, FilterOption } from '../../types/feedback/DateFilterRange';
+import { FeedbackSummaryDto } from '../../types/feedback/FeedbackSummary';
+import { TICKET_STATUS_ORDER, TicketStatus, TicketStatusLabels } from '../../types/feedback/TicketStatus';
+import { getSummaryAsync } from '../../services/FeedbackService';
+import { useToast } from '../../contexts/ToastContext';
+import TrendChart from '../../components/TrendChart';
+import InlineLoader from '../../components/InlineLoader';
+
+interface DashboardSummaryProps {
+  /** Address of the ticket list for a status, without the dates. */
+  statusLink: (status: TicketStatus) => string;
+  /** Address of the ticket list for a feedback type, if there is one list for all statuses. */
+  typeLink?: (typeId: number) => string;
+  /** Changing this reloads the figures. */
+  reloadKey?: unknown;
+  /** Waits to load until this is true. */
+  ready?: boolean;
+}
+
+const tickets = (count: number) => `${count} ${count === 1 ? 'ticket' : 'tickets'}`;
+
+/** Dashboard shared by admins and clients; the server decides which tickets are counted. */
+const DashboardSummary: React.FC<DashboardSummaryProps> = ({ statusLink, typeLink, reloadKey, ready = true }) => {
+  const [range, setRange] = useState<FilterOption>('last30');
+  const [summary, setSummary] = useState<FeedbackSummaryDto>();
+  const { showToast } = useToast();
+
+  useEffect(() => {
+    if (!ready) return;
+    let isCurrent = true;
+    getSummaryAsync(range).then(response => {
+      if (!isCurrent) return;
+      if (response.Success) setSummary(response.Data);
+      else showToast(response.Message, response.ResponseType);
+    });
+    return () => { isCurrent = false; };
+  }, [range, reloadKey, ready]);
+
+  const withDates = (address: string) => `${address}${address.includes('?') ? '&' : '?'}from=${summary?.FromDate}&to=${summary?.ToDate}`;
+  const count = (status: TicketStatus) => summary?.Statuses.find(s => s.Status === status)?.Count ?? 0;
+  const mostOfAType = Math.max(1, ...(summary?.Types.map(t => t.Count) ?? []));
+
+  return (
+    <>
+      <div className="fh-page-head">
+        <h1>Dashboard</h1>
+        <select className="form-select w-auto" aria-label="Period" value={range} onChange={e => setRange(e.target.value as FilterOption)}>
+          {Object.entries(filterLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+      </div>
+
+      {!summary ? <InlineLoader /> : (
+        <div className="d-grid gap-3">
+          {summary.UnassignedCount != null && summary.OverdueCount != null && (
+            <div className="fh-attention">
+              <Link to="/admin/feedbacks?overdue=1" className={summary.OverdueCount ? '' : 'clear'}>{summary.OverdueCount ? `${tickets(summary.OverdueCount)} overdue` : 'Nothing overdue'}</Link>
+              <Link to="/admin/feedbacks?status=1&assignee=none" className={summary.UnassignedCount ? '' : 'clear'}>{summary.UnassignedCount ? `${tickets(summary.UnassignedCount)} open without an assignee` : 'Every open ticket has an assignee'}</Link>
+            </div>
+          )}
+
+          <div className="fh-tiles">
+            {TICKET_STATUS_ORDER.map(status => (
+              <Link key={status} to={withDates(statusLink(status))} className="fh-tile">
+                <span><i className={`fh-dot fh-dot-${status}`} />{TicketStatusLabels[status]}</span>
+                <strong>{count(status)}</strong>
+              </Link>
+            ))}
+          </div>
+
+          <div className="fh-charts">
+            <section className="card"><div className="card-body"><TrendChart trend={summary.Trend} /></div></section>
+            <section className="card">
+              <div className="card-body">
+                <h2 className="mb-3">Raised by type</h2>
+                {summary.Types.length === 0 && <p className="fh-sub">No tickets were raised in this period.</p>}
+                {summary.Types.map(type => {
+                  const row = <><span>{type.Type}</span><strong>{type.Count}</strong><i><b style={{ width: `${(type.Count / mostOfAType) * 100}%` }} /></i></>;
+                  return typeLink
+                    ? <Link key={type.FeedbackTypeId} to={withDates(typeLink(type.FeedbackTypeId))} className="fh-meter">{row}</Link>
+                    : <div key={type.FeedbackTypeId} className="fh-meter">{row}</div>;
+                })}
+              </div>
+            </section>
+          </div>
+        </div>
+      )}
+    </>
+  );
+};
+
+export default DashboardSummary;

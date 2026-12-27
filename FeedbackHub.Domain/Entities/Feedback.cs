@@ -1,5 +1,6 @@
 ﻿using FeedbackHub.Domain.Enums;
 using FeedbackHub.Domain.Exceptions;
+using FeedbackHub.Domain.Helpers;
 
 namespace FeedbackHub.Domain.Entities
 {
@@ -7,8 +8,9 @@ namespace FeedbackHub.Domain.Entities
     {
         protected Feedback() { }
 
-        public Feedback(int userId, int feedbackTypeId, int applicationId, int priority, string title, string description)
+        public Feedback(int userId, int feedbackTypeId, int applicationId, TicketPriority priority, string title, string description)
         {
+            EnsureDefined(priority);
             this.Priority = priority;
             this.FeedbackTypeId = feedbackTypeId;
             this.ApplicationId = applicationId;
@@ -19,8 +21,45 @@ namespace FeedbackHub.Domain.Entities
             this.ModifiedDate = DateTime.Now;
         }
 
-        public void UpdateFeedback(int userId, int feedbackTypeId, int priority, string title, string description, TicketStatus status)
+        /// <summary>
+        /// A client may edit the details while the ticket is open, and may confirm or reopen it once resolved.
+        /// </summary>
+        public void UpdateByClient(int userId, int feedbackTypeId, TicketPriority priority, string title, string description, TicketStatus status)
         {
+            var detailsChanged = feedbackTypeId != this.FeedbackTypeId || priority != this.Priority || title != this.Title || description != this.Description;
+            if (detailsChanged && this.Status != TicketStatus.Open)
+                throw new InvalidStateTransitionException("This ticket can no longer be edited because work on it has started. Please add a comment instead.");
+            EnsureClientCanMoveTo(status);
+
+            Update(userId, feedbackTypeId, priority, title, description, status, this.AssignedTo, this.DueDate);
+        }
+
+        public void UpdateByAdmin(int userId, int feedbackTypeId, TicketPriority priority, string title, string description, TicketStatus status, UserDetail? assignedTo, DateOnly? dueDate)
+        {
+            Update(userId, feedbackTypeId, priority, title, description, status, assignedTo, dueDate);
+        }
+
+        public void UpdateStatusByClient(int userId, TicketStatus status)
+        {
+            EnsureClientCanMoveTo(status);
+            UpdateStatus(userId, status);
+        }
+
+        private void EnsureClientCanMoveTo(TicketStatus status)
+        {
+            if (status != this.Status && !TicketRules.CanClientMove(this.Status, status))
+                throw new InvalidStateTransitionException("You can only confirm or reopen a ticket once it is resolved.");
+        }
+
+        private static void EnsureDefined<TEnum>(TEnum value) where TEnum : struct, Enum
+        {
+            if (!Enum.IsDefined(value)) throw new InvalidValueException($"'{value}' is not a valid {(value is TicketPriority ? "priority" : "status")}.");
+        }
+
+        private void Update(int userId, int feedbackTypeId, TicketPriority priority, string title, string description, TicketStatus status, UserDetail? assignedTo, DateOnly? dueDate)
+        {
+            EnsureDefined(priority);
+            EnsureDefined(status);
 
             var revision = new FeedbackRevision(this.Id, userId);
 
@@ -29,6 +68,9 @@ namespace FeedbackHub.Domain.Entities
             TrackChangeIfDifferent(revision, TrackedField.Title, this.Title, title);
             TrackChangeIfDifferent(revision, TrackedField.Description, this.Description, description);
             TrackChangeIfDifferent(revision, TrackedField.Status, this.Status.ToString(), status.ToString());
+            if (this.AssignedToId != assignedTo?.Id)
+                TrackChangeIfDifferent(revision, TrackedField.AssignedTo, this.AssignedTo?.FullName, assignedTo?.FullName);
+            TrackChangeIfDifferent(revision, TrackedField.DueDate, this.DueDate?.ToString("yyyy-MM-dd"), dueDate?.ToString("yyyy-MM-dd"));
 
             if (revision.ChangedFields.Count > 0)
             {
@@ -40,11 +82,15 @@ namespace FeedbackHub.Domain.Entities
             this.Title = title;
             this.Description = description;
             this.Status = status;
+            this.AssignedTo = assignedTo;
+            this.AssignedToId = assignedTo?.Id;
+            this.DueDate = dueDate;
             this.ModifiedDate = DateTime.Now;
         }
 
         public void UpdateStatus(int userId, TicketStatus status)
         {
+            EnsureDefined(status);
             var revision = new FeedbackRevision(this.Id, userId);
             TrackChangeIfDifferent(revision, TrackedField.Status, this.Status.ToString(), status.ToString());
             if (revision.ChangedFields.Count > 0)
@@ -58,7 +104,7 @@ namespace FeedbackHub.Domain.Entities
         public int UserId { get; private set; }
         public int FeedbackTypeId { get; private set; }
         public int ApplicationId { get; private set; }
-        public int Priority { get; private set; }
+        public TicketPriority Priority { get; private set; }
         public TicketStatus Status { get; private set; } = TicketStatus.Open;
         public string Title { get; private set; }
         public string Description { get; private set; }
@@ -66,8 +112,13 @@ namespace FeedbackHub.Domain.Entities
         public DateTime CreatedDate { get; private set; }
         public bool IsDeleted { get; private set; }
 
+        public int? AssignedToId { get; private set; }
+        /// <summary>Set by hand by an admin. Not shown to clients.</summary>
+        public DateOnly? DueDate { get; private set; }
+
         public DateTime ModifiedDate { get; private set; }
         public virtual UserDetail User { get; set; }
+        public virtual UserDetail? AssignedTo { get; private set; }
         public virtual FeedbackType FeedbackType { get; set; }
         public virtual List<Attachment> Attachments { get; set; } = new();
         public virtual List<FeedbackHistory> Histories { get; set; } = new();
@@ -82,9 +133,9 @@ namespace FeedbackHub.Domain.Entities
             this.IsDeleted = true;
         }
 
-        public void AddComment(string comment, int userId)
+        public void AddComment(string comment, int userId, bool isInternal = false)
         {
-            this.Histories.Add(new FeedbackHistory(this.Id, userId, comment, DateTime.Now));
+            this.Histories.Add(new FeedbackHistory(this.Id, userId, comment, DateTime.Now, isInternal));
         }
 
         public void LinkFeedback(Feedback targetFeedback, int userId, FeedbackLinkType linkType)

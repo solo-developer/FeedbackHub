@@ -39,6 +39,12 @@ namespace FeedbackHub.Infrastructure.EFConfigurations
                 .HasForeignKey(f => f.UserId)
                 .OnDelete(DeleteBehavior.Restrict); 
 
+            builder.HasOne(f => f.AssignedTo)
+                .WithMany()
+                .HasForeignKey(f => f.AssignedToId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.Restrict);
+
             builder.HasOne(f => f.FeedbackType)
                 .WithMany() 
                 .HasForeignKey(f => f.FeedbackTypeId)

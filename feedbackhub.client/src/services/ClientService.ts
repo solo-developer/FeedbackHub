@@ -36,7 +36,7 @@ export const fetchClients = async (): Promise<ServiceResponseType<ClientDto[]>> 
 
   export const saveClientAsync = async (dto : SaveClientDto): Promise<ServiceResponseType<any>> => {
     try {
-      const response = await api.post(`/client`);
+      const response = await api.post(`/client`, dto);
   
       if (isSuccess(response)) {
         return  {Success:true, Data: parseData<any>(response) } as ServiceResponseType<any>;

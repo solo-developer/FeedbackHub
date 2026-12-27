@@ -7,6 +7,7 @@
         Closed = 2,
         Declined = 3,
         Resolved = 4,
-        OnHold = 5
+        OnHold = 5,
+        InProgress = 6
     }
 }

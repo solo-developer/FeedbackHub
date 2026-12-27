@@ -1,3 +1,4 @@
+import { TicketPriority } from "./TicketPriority";
 import { TicketStatus } from "./TicketStatus";
 
 export interface FeedbackBasicDetailDto {
@@ -9,8 +10,13 @@ export interface FeedbackBasicDetailDto {
     FeedbackType: string; 
     Client : string;  
     Application: string;
-    Priority: number;
+    Priority: TicketPriority;
     Status: TicketStatus; 
+    // Sent to admins only.
+    AssignedToId?: number;
+    AssignedTo?: string;
+    DueDate?: string;
+    IsOverdue?: boolean;
   }
 
   export interface FeedbackDto extends FeedbackBasicDetailDto{

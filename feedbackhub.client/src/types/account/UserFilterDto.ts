@@ -1,7 +1,7 @@
 export interface UserFilterDto{
     Search? : string;
     Skip: Number;
-    Take : Number;
+    Take : number;
     UserType: string;
     ClientId? :number;
 }

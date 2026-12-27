@@ -22,3 +22,19 @@ export function formatToCustomDateTime(input: string): string {
     return `${year}-${month}-${day} ${hourStr}:${minutes} ${ampm}`;
   }
   
+const dateFormat = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+
+/** Formats a date, or the date part of a timestamp, such as "Dec 24, 2026". A date on its own is read as local, not UTC. */
+export function formatDate(input: string): string {
+  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(input) ? `${input}T00:00` : input);
+  return isNaN(date.getTime()) ? '' : dateFormat.format(date);
+}
+
+/** Formats how long ago a timestamp was, such as "3 days ago". */
+export function timeAgo(input: string): string {
+  const seconds = (new Date(input).getTime() - Date.now()) / 1000;
+  const units: [Intl.RelativeTimeFormatUnit, number][] = [['year', 31536000], ['month', 2592000], ['day', 86400], ['hour', 3600], ['minute', 60]];
+  const [unit, size] = units.find(([, unitSize]) => Math.abs(seconds) >= unitSize) ?? ['minute', 60];
+  const count = Math.trunc(seconds / size);
+  return count === 0 ? 'just now' : new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(count, unit);
+}

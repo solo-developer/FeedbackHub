@@ -1,7 +1,7 @@
 import { faL } from '@fortawesome/free-solid-svg-icons';
 import { ChangePasswordDto } from '../types/account/ChangePasswordDto';
 import { CreateAdminUserDto } from '../types/account/CreateAdminUserDto';
-import { ApplicationAccessDto, ClientUserDetailDto, UserProfileDto } from '../types/account/UserDetailDto';
+import { ApplicationAccessDto, ClientUserDetailDto, UpdateAdminAccessDto, UserProfileDto } from '../types/account/UserDetailDto';
 import { UserFilterDto } from '../types/account/UserFilterDto';
 import { GenericDropdownDto } from '../types/GenericDropdownDto';
 import { PaginatedDataResponseDto } from '../types/PaginatedDataResponseDto';
@@ -168,4 +168,17 @@ export const updateApplicationAccessAsync = async (dto: ApplicationAccessDto): P
     }
 };
 
+export const updateAdminAccessAsync = async (dto: UpdateAdminAccessDto): Promise<ServiceResponseType<any>> => {
+    try {
+        const response = await api.post('/admin/user/access', dto);
 
+        if (isSuccess(response)) {
+            return { Success: true, Data: parseData<any>(response) } as ServiceResponseType<any>;
+        }
+        else {
+            return { Success: false, ResponseType: parseResponseType(response), Message: parseMessage(response) } as ServiceResponseType<any>;
+        }
+    } catch (err) {
+        return { Success: false, Message: 'Failed to update access', ResponseType: 'error' };
+    }
+};

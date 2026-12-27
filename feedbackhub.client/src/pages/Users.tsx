@@ -5,6 +5,7 @@ import { useToast } from '../contexts/ToastContext';
 import { getUsersAsync, deleteUserAsync, undoDeleteUserAsync, resetPasswordAsync, updateApplicationAccessAsync } from '../services/UserService';
 import { ClientUserDetailDto } from '../types/account/UserDetailDto';
 import { UserFilterDto } from '../types/account/UserFilterDto';
+import AdminAccessModal from '../components/AdminAccessModal';
 import ConfirmDialog from "../components/ConfirmDialog";
 import { useNavigate } from 'react-router-dom';
 import Modal from '../components/Modal';
@@ -18,7 +19,6 @@ interface UsersPageProps {
 }
 
 const UsersPage: React.FC<UsersPageProps> = ({ userType }) => {
-    const pageSize = 10;
     const [isLoading, setIsLoading] = useState(false);
     const [currentPage, setCurrentPage] = useState(1);
     const [totalCount, setTotalCount] = useState(0);
@@ -172,7 +172,7 @@ const UsersPage: React.FC<UsersPageProps> = ({ userType }) => {
         let selectedUser = data.find(a => a.Id == userId);
         if (!selectedUser) return;
         setSelectedUserForApplicationAccess(selectedUser);
-        setSelectedOptions(selectedUser.Applications.map(a => a.Id))
+        setSelectedOptions(selectedUser.Applications);
         openApplicationAccessModal();
     }
     const [applications, setApplications] = useState<ApplicationDto[]>([]);
@@ -225,6 +225,7 @@ const UsersPage: React.FC<UsersPageProps> = ({ userType }) => {
         if (!selectedUserForApplicationAccess) return;
         if (selectedOptions.length == 0) {
             showToast('Please select application/s', 'info');
+            return;
         }
         try {
             const response = await updateApplicationAccessAsync({
@@ -254,6 +255,9 @@ const UsersPage: React.FC<UsersPageProps> = ({ userType }) => {
         }
     }
 
+    const [adminForAccess, setAdminForAccess] = useState<ClientUserDetailDto | undefined>();
+    const ticketAccessLabel = (user: ClientUserDetailDto) => user.CanViewAllTickets ? 'All tickets' : 'Assigned applications only';
+
     const columns = React.useMemo(
         () => [
             {
@@ -266,6 +270,12 @@ const UsersPage: React.FC<UsersPageProps> = ({ userType }) => {
                 id: 'Email',
                 header: 'Email',
                 accessorFn: (row) => row.Email || ''
+            },
+            userType == 'Admin' && {
+                id: 'TicketAccess',
+                header: 'Ticket Access',
+                accessorFn: (row: any) => ticketAccessLabel(row),
+                exportValue: (row: any) => ticketAccessLabel(row)
             },
             userType != 'Admin' && {
                 id: 'Client',
@@ -308,8 +318,14 @@ const UsersPage: React.FC<UsersPageProps> = ({ userType }) => {
                                 >
                                     <i className="fas fa-lock text-primary"></i>
                                 </span>}
-
-
+                            {userType == 'Admin' &&
+                                <span
+                                    role="button"
+                                    title="Edit Access"
+                                    onClick={() => setAdminForAccess(row.original)}
+                                >
+                                    <i className="fas fa-lock text-primary"></i>
+                                </span>}
                             {row.original.IsDeleted ? (
                                 <span
                                     role="button"
@@ -361,7 +377,7 @@ const UsersPage: React.FC<UsersPageProps> = ({ userType }) => {
 
     const editApplicationAccessFooter = (
         <div>
-            <button onClick={closeApplicationAccessModal} style={{ marginRight: '10px' }} className='pull-left'>
+            <button onClick={closeApplicationAccessModal} className='btn btn-outline-secondary'>
                 Cancel
             </button>
             <button onClick={saveApplicationAccess} className='btn btn-primary'>Save</button>
@@ -374,7 +390,7 @@ const UsersPage: React.FC<UsersPageProps> = ({ userType }) => {
 
                 <GenericTable columns={columns} data={data} isLoading={isLoading} enablePagination
                     paginationType="server"
-                    pageSize={pageSize}
+                    pageSize={filterDto.Take}
                     getRowId={(row) => row.Id.toString()}
                     ref={tableRef}
                     serverPaginationProps={{
@@ -431,6 +447,13 @@ const UsersPage: React.FC<UsersPageProps> = ({ userType }) => {
                 variant="danger"
             />
 
+            {adminForAccess &&
+                <AdminAccessModal
+                    user={adminForAccess}
+                    onClose={() => setAdminForAccess(undefined)}
+                    onSaved={() => { setAdminForAccess(undefined); fetchData(); }}
+                />
+            }
             {selectedUserForApplicationAccess &&
                 <Modal show={showApplicationAccessModal} onClose={closeApplicationAccessModal} title={`Application Access for  ${selectedUserForApplicationAccess?.Fullname}`} footer={editApplicationAccessFooter}>
                     <form onSubmit={saveApplicationAccess}>

@@ -255,7 +255,7 @@ const ClientOrganizationIndexPage: React.FC = () => {
 
     const modalFooter = (
         <div>
-            <button onClick={closeModal} style={{ marginRight: '10px' }} className='pull-left'>
+            <button onClick={closeModal} className='btn btn-outline-secondary'>
                 Cancel
             </button>
             <button onClick={save} className='btn btn-primary'>Save Changes</button>
@@ -264,7 +264,7 @@ const ClientOrganizationIndexPage: React.FC = () => {
 
     return (
         <>
-            <PagePanel title='Client Organization Setup' headerContent={headerContent}>
+            <PagePanel title='Client Organizations' headerContent={headerContent}>
                 <GenericTable columns={columns} data={data} isLoading={isLoading} enablePagination={true}
                 exportProps={
                     {

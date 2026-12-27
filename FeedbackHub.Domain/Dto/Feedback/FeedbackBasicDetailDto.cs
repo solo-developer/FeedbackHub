@@ -1,4 +1,5 @@
 ﻿using FeedbackHub.Domain.Enums;
+using FeedbackHub.Domain.Helpers;
 
 namespace FeedbackHub.Domain.Dto.Feedback
 {
@@ -12,8 +13,14 @@ namespace FeedbackHub.Domain.Dto.Feedback
         public required string FeedbackType { get; set; }
         public required string Client { get; set; }
         public required string Application { get; set; }
-        public int Priority { get; set; }
+        public TicketPriority Priority { get; set; }
         public TicketStatus Status { get; set; }
+
+        // Left empty, and so out of the response, when the viewer is a client.
+        public int? AssignedToId { get; set; }
+        public string? AssignedTo { get; set; }
+        public DateOnly? DueDate { get; set; }
+        public bool? IsOverdue => DueDate == null ? null : TicketRules.IsOverdue(Status, DueDate, DateOnly.FromDateTime(DateTime.Today));
 
     }
 
@@ -32,6 +39,10 @@ namespace FeedbackHub.Domain.Dto.Feedback
         public required string RaisedBy { get; set; }
         public required TicketStatus Status { get; set; }
         public required DateTime RaisedDate { get; set; }
+        public TicketPriority Priority { get; set; }
+        public string? AssignedTo { get; set; }
+        public DateOnly? DueDate { get; set; }
+        public bool? IsOverdue => DueDate == null ? null : TicketRules.IsOverdue(Status, DueDate, DateOnly.FromDateTime(DateTime.Today));
         public required FeedbackTypeDto FeedbackType { get; set; }
     }
 

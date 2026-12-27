@@ -7,5 +7,6 @@
         AccountCreated=3,
         FeedbackCommentAdded = 4,
         FeedbackStatusChanged = 5,
+        TicketTeamAlert = 6,
     }
 }

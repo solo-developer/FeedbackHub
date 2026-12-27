@@ -21,7 +21,8 @@ const AdminDashboard = () => {
         <Route path="board" element={<Board type='board'  key="board"/>} />
         <Route path="backlog" element={<Board type='backlog'  key="backlog" />} />
         <Route path="dashboard" element={<LandingPage />} />
-        <Route path="feedbacks" element={<AdminFeedbackListPage />} />
+        <Route path="feedbacks" element={<AdminFeedbackListPage key="all" />} />
+        <Route path="my-tickets" element={<AdminFeedbackListPage key="mine" assignedToMe />} />
         <Route path="feedback-type" element={<FeedbackTypeIndexPage />} />
         <Route path="registration-requests" element={<RegistrationRequestPage />} />
         <Route path="clients" element={<ClientOrganizationIndexPage />} />

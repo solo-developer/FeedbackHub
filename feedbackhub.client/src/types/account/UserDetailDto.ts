@@ -1,4 +1,5 @@
 import { ApplicationDto } from "../application/ApplicationDto";
+import { AdminUserApplicationAccessDto } from "./CreateAdminUserDto";
 
 export interface UserDetailDto {
     Id: number;
@@ -12,6 +13,14 @@ export interface ClientUserDetailDto extends UserDetailDto {
     Client: string;
     ClientId ? : number;
     Applications: ApplicationDto[];
+    CanViewAllTickets: boolean;
+    Accesses: AdminUserApplicationAccessDto[];
+}
+
+export interface UpdateAdminAccessDto {
+    UserId: number;
+    CanViewAllTickets: boolean;
+    Accesses: AdminUserApplicationAccessDto[];
 }
 
 export interface UserProfileDto {

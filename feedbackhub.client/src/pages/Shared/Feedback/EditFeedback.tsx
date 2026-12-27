@@ -1,288 +1,246 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import AdminLayout from '../../Admin/AdminLayout';
 import ConsumerLayout from '../../Consumer/ConsumerLayout';
 import { useAuth } from '../../../contexts/AuthContext';
-import { ADMIN_ROLE } from '../../../utils/Constants';
-import PagePanel from '../../../components/PagePanel';
-import { useParams } from 'react-router-dom';
-import { AppSwitcherProvider } from '../../../contexts/AppSwitcherContext';
-import { getFeedbackByIdAsync, updateFeedbackAsync } from '../../../services/FeedbackService';
 import { useToast } from '../../../contexts/ToastContext';
+import { AppSwitcherProvider } from '../../../contexts/AppSwitcherContext';
+import { ADMIN_ROLE } from '../../../utils/Constants';
+import { EnumToDropdownOptions } from '../../../utils/EnumHelper';
+import { formatToCustomDateTime } from '../../../utils/DateHelper';
+import { handleApiResponse } from '../../../utils/ResponseHandler';
+import { useUnsavedWarning } from '../../../utils/useUnsavedWarning';
+import { getAssigneeOptionsAsync, getFeedbackByIdAsync, updateFeedbackAsync, updateStatusAsync } from '../../../services/FeedbackService';
+import { getAllFeedbackTypesAsync } from '../../../services/FeedbackTypeService';
 import { FeedbackUpdateDto } from '../../../types/feedback/FeedbackUpdateDto';
 import { FeedbackDto } from '../../../types/feedback/FeedbackBasicDetailDto';
 import { FeedbackTypeDto } from '../../../types/feedbacktype/FeedbackTypeDto';
-import { getAllFeedbackTypesAsync } from '../../../services/FeedbackTypeService';
-import { EnumToDropdownOptions } from '../../../utils/EnumHelper';
-import { TicketStatus } from '../../../types/feedback/TicketStatus';
+import { GenericDropdownDto } from '../../../types/GenericDropdownDto';
+import { TICKET_STATUS_ORDER, TicketStatus, TicketStatusLabels } from '../../../types/feedback/TicketStatus';
+import { TicketPriority } from '../../../types/feedback/TicketPriority';
 import RichTextEditor from '../../../components/RichTextEditor';
-import { formatToCustomDateTime } from '../../../utils/DateHelper';
-import FeedbackRevisionHistory from './FeedbackRevisionHistory';
+import InlineLoader from '../../../components/InlineLoader';
+import { DueDateLabel, PriorityBadge, StatusBadge } from '../../../components/TicketBadges';
+import TicketActivity from './TicketActivity';
 import AttachmentSection from './AttachmentSection';
-import FeedbackHistoryComments from './FeedbackHistoryComment';
-import { handleApiResponse } from '../../../utils/ResponseHandler';
 import LinkedFeedbacksSection from './LinkedFeedbacksSection';
 
-const EditFeedbackPage: React.FC = () => {
-    const { id } = useParams<{ id: string }>();
-    const feedbackId = Number(id!);
-    const { role, loading } = useAuth();
+type Tab = 'activity' | 'attachments' | 'links';
+const TABS: { key: Tab; label: string }[] = [{ key: 'activity', label: 'Activity' }, { key: 'attachments', label: 'Attachments' }, { key: 'links', label: 'Links' }];
 
-    if (loading) return (<div>Loading.....</div>);
-    const { showToast } = useToast();
-    const statusOptions = EnumToDropdownOptions(TicketStatus);
+const toForm = (ticket: FeedbackDto): FeedbackUpdateDto => ({
+  Id: ticket.Id,
+  Title: ticket.Title,
+  FeedbackTypeId: ticket.FeedbackTypeId,
+  Status: ticket.Status,
+  Priority: ticket.Priority,
+  Description: ticket.Description,
+  AssignedToId: ticket.AssignedToId ?? null,
+  DueDate: ticket.DueDate ?? null,
+});
 
-    const [feedbackDetail, setFeedbackDetail] = useState<FeedbackDto>();
-    const [feedbackTypes, setFeedbackTypes] = useState<FeedbackTypeDto[]>([]);
-    const [activeTab, setActiveTab] = useState<'attachments' | 'history' | 'revisions' | 'links'>('history');
-    const [revisionReloadKey, setRevisionReloadKey] = useState(0);
+const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedbackId, isAdmin }) => {
+  const navigate = useNavigate();
+  const { showToast } = useToast();
 
-    const refreshRevisions = () => {
-        setRevisionReloadKey(prev => prev + 1);
-    };
+  const [ticket, setTicket] = useState<FeedbackDto>();
+  const [isMissing, setIsMissing] = useState(false);
+  const [saved, setSaved] = useState<FeedbackUpdateDto>();
+  const [form, setForm] = useState<FeedbackUpdateDto>();
+  const [isSaving, setIsSaving] = useState(false);
+  const [feedbackTypes, setFeedbackTypes] = useState<FeedbackTypeDto[]>([]);
+  const [assigneeOptions, setAssigneeOptions] = useState<GenericDropdownDto<number, string>[]>([]);
+  const [activeTab, setActiveTab] = useState<Tab>('activity');
+  const [activityKey, setActivityKey] = useState(0);
 
-    const [formData, setFormData] = useState<FeedbackUpdateDto>({
-        Id: feedbackId,
-        Title: '',
-        FeedbackTypeId: 0,
-        Status: TicketStatus.Open,
-        Priority: 1,
-        Description: ''
-    });
+  const hasChanges = JSON.stringify(form) !== JSON.stringify(saved);
+  useUnsavedWarning(hasChanges);
 
-    useEffect(() => {
-        fetchFeedbackTypes();
-        fetchFeedbackDetail();
-    }, [id]);
-
-    const fetchFeedbackDetail = async () => {
-        try {
-
-            const response = await getFeedbackByIdAsync(feedbackId);
-            handleApiResponse(response, showToast, undefined, () => {
-                 setFeedbackDetail(response.Data);
-
-                setFormData({
-                    Id: feedbackId,
-                    Title: response.Data.Title,
-                    FeedbackTypeId: response.Data.FeedbackTypeId,
-                    Status: response.Data.Status,
-                    Priority: response.Data.Priority,
-                    Description: response.Data.Description
-                });
-            });
-        } catch {
-            showToast('Failed to load feedback detail', 'error');
-        }
-    };
-    const fetchFeedbackTypes = async () => {
-        try {
-            const response = await getAllFeedbackTypesAsync();
-            handleApiResponse(response, showToast, undefined, () => { setFeedbackTypes(response.Data); });
-        } catch (err) {
-            showToast('Failed to load feedback types', 'error');
-        }
-    };
-
-    const saveButtonClicked = async () => {
-        try {
-
-            const response = await updateFeedbackAsync(formData);
-
-            handleApiResponse(response, showToast, "Feedback updated successfully", refreshRevisions);
-
-        } catch (err) {
-            showToast('Failed to update feedback', 'error');
-        }
+  const loadTicket = async () => {
+    const response = await getFeedbackByIdAsync(feedbackId);
+    if (response.Success) {
+      setTicket(response.Data);
+      setSaved(toForm(response.Data));
+      setForm(toForm(response.Data));
+    } else {
+      setIsMissing(true);
+      showToast(response.Message, response.ResponseType);
     }
+    return response.Success;
+  };
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-        const { name, value } = e.target;
-        setFormData(prev => ({
-            ...prev,
-            [name]: name === 'Priority' || name === 'FeedbackTypeId' || name === 'Status' ? parseInt(value) : value
-        }));
-    };
+  useEffect(() => {
+    getAllFeedbackTypesAsync().then(response => handleApiResponse(response, showToast, undefined, () => setFeedbackTypes(response.Data)));
+    loadTicket().then(isFound => {
+      if (isFound && isAdmin) getAssigneeOptionsAsync(feedbackId).then(response => handleApiResponse(response, showToast, undefined, () => setAssigneeOptions(response.Data)));
+    });
+  }, [feedbackId]);
 
-    const handleDescriptionChange = (content: string) => {
-        setFormData(prev => ({
-            ...prev,
-            Description: content
-        }));
-    };
+  if (isMissing) return (
+    <div className="fh-empty">
+      <h1 className="h4 text-body">This ticket isn't available</h1>
+      <p>It may have been removed, or you may not have access to it.</p>
+      <button type="button" className="btn btn-primary" onClick={() => navigate('/')}>Go to dashboard</button>
+    </div>
+  );
+  if (!ticket || !form) return <InlineLoader />;
 
-    const [showRevisions, setShowRevisions] = useState(false);
-    const content = (
-        <>
-            <PagePanel title={`Ticket No : #${feedbackDetail?.TicketId} | Client : ${feedbackDetail?.Client} | Application : ${feedbackDetail?.Application} | Raised By : ${feedbackDetail?.CreatedBy} | Raised Date : ${feedbackDetail?.CreatedDate ? formatToCustomDateTime(feedbackDetail.CreatedDate.toString()) : 'N/A'}`}>
-                <div className="container-fluid">
+  // Clients can change the details only until work starts.
+  const canEdit = isAdmin || ticket.Status === TicketStatus.Open;
+  // Keep showing the current assignee even if they can no longer be picked.
+  const assignees = ticket.AssignedToId && !assigneeOptions.some(o => o.Value === ticket.AssignedToId)
+    ? [...assigneeOptions, { Value: ticket.AssignedToId, Label: ticket.AssignedTo ?? '' }]
+    : assigneeOptions;
 
-                    <div className="row mb-2">
-                        <div className="col-12 d-flex justify-content-start" style={{ backgroundColor: '#e8eef0', padding: '0.5rem' }}>
-                            <button
-                                className="btn btn-default p-2 border-0"
-                                style={{ width: '36px', height: '36px' }}
-                                data-bs-toggle="tooltip"
-                                data-bs-placement="top"
-                                title="Save"
-                                onClick={saveButtonClicked}
-                            >
-                                <svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    width="20"
-                                    height="20"
-                                    fill="currentColor"
-                                    className="bi bi-save"
-                                    viewBox="0 0 16 16"
-                                >
-                                    <path d="M8.5 1v2h-1V1H2.5A1.5 1.5 0 0 0 1 2.5v11A1.5 1.5 0 0 0 2.5 15h11a1.5 1.5 0 0 0 1.5-1.5V5.707a1 1 0 0 0-.293-.707l-3.707-3.707A1 1 0 0 0 10.293 1H8.5zm-3 2a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 .5.5V5h-6V3z" />
-                                    <path d="M4 6v5h8V6H4zm7 4H5V7h6v3z" />
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
+  const change = (values: Partial<FeedbackUpdateDto>) => setForm(current => ({ ...current!, ...values }));
 
-                    <div className="row">
-                        <div className="col-12">
-                            {/* Basic Details */}
-                            <div className="mb-3">
-                                <label className="form-label">Title</label>
-                                <input
-                                    type="text"
-                                    className="form-control"
-                                    name="Title"
-                                    value={formData.Title}
-                                    onChange={handleChange}
-                                    required
-                                />
-                            </div>
+  const reload = () => {
+    setActivityKey(key => key + 1);
+    loadTicket();
+  };
 
+  const save = async () => {
+    setIsSaving(true);
+    // Send the stored description if only the editor's tidying differs, so it isn't recorded as an edit.
+    const Description = form.Description === saved?.Description ? ticket.Description : form.Description;
+    const response = await updateFeedbackAsync({ ...form, Description });
+    setIsSaving(false);
+    handleApiResponse(response, showToast, 'Feedback updated successfully', reload);
+  };
 
-                            <div className="row">
-                                <div className="col-md-4 mb-3 align-items-center">
-                                    <label className="form-label me-2">Type</label>
-                                    <select className="form-select"
-                                        name="FeedbackTypeId"
-                                        value={formData.FeedbackTypeId}
-                                        onChange={handleChange}>
-                                        {feedbackTypes.map(ft => (
-                                            <option key={ft.Id} value={ft.Id}>{ft.Type}</option>
-                                        ))}
-                                    </select>
-                                </div>
+  const changeStatus = async (newStatus: TicketStatus, message: string) => {
+    const response = await updateStatusAsync({ FeedbackId: feedbackId, NewStatus: newStatus });
+    handleApiResponse(response, showToast, message, reload);
+  };
 
-                                <div className="col-md-4 mb-3 align-items-center">
-                                    <label className="form-label me-2">Status</label>
-                                    <select className="form-select"
-                                        name="Status"
-                                        value={formData.Status}
-                                        onChange={handleChange}>
-                                        {statusOptions.map(ft => (
-                                            <option key={ft.value} value={ft.value}>{ft.label}</option>
-                                        ))}
-                                    </select>
-                                </div>
+  const changeDescription = (Description: string, isUserEdit: boolean) => {
+    change({ Description });
+    // The editor tidies the stored HTML when it loads; that is not a change to save.
+    if (!isUserEdit) setSaved(current => ({ ...current!, Description }));
+  };
 
+  return (
+    <>
+      <div className="fh-ticket-head">
+        <div>
+          <span className="fh-sub">Ticket #{ticket.TicketId}</span>
+          <h1>{ticket.Title}</h1>
+          <div className="d-flex flex-wrap align-items-center gap-3">
+            <StatusBadge status={ticket.Status} />
+            <PriorityBadge priority={ticket.Priority} />
+            <DueDateLabel dueDate={ticket.DueDate} isOverdue={ticket.IsOverdue} />
+          </div>
+        </div>
+        {canEdit && (
+          <div className="d-flex align-items-center gap-2">
+            {hasChanges && <button type="button" className="btn btn-outline-secondary" onClick={() => setForm(saved)}>Discard</button>}
+            <button type="button" className="btn btn-primary" onClick={save} disabled={!hasChanges || isSaving}>{isSaving ? 'Saving...' : 'Save Changes'}</button>
+          </div>
+        )}
+      </div>
 
-                                <div className="col-md-4 mb-3 align-items-center">
-                                    <label className="form-label me-2">Priority</label>
-                                    <input className='form-control' type='number' name="Priority"
-                                        value={formData.Priority}
-                                        onChange={handleChange}></input>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+      {!isAdmin && ticket.Status === TicketStatus.Resolved && (
+        <div className="alert alert-success d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <span>This ticket is marked as resolved. Is it fixed for you?</span>
+          <span className="d-flex gap-2">
+            <button type="button" className="btn btn-sm btn-success" onClick={() => changeStatus(TicketStatus.Closed, 'Thanks for confirming. The ticket is now closed.')}>Confirm</button>
+            <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => changeStatus(TicketStatus.Open, 'The ticket has been reopened.')}>Reopen</button>
+          </span>
+        </div>
+      )}
+      {!canEdit && ticket.Status !== TicketStatus.Resolved && (
+        <div className="alert alert-info">This ticket can no longer be edited. You can still add comments and attachments.</div>
+      )}
 
-                    <div className="row">
-                        {/* Description column */}
-                        <div className="col-md-6">
-                            <div className="mb-3">
-                                <label className="form-label">Description</label>
-                                <RichTextEditor
-                                    value={formData.Description}
-                                    onChange={handleDescriptionChange}
-                                />
-                            </div>
-                        </div>
+      <div className="fh-ticket">
+        <div className="d-grid gap-3">
+          <section className="card">
+            <div className="card-body">
+              <div className="mb-3">
+                <label className="form-label" htmlFor="title">Title</label>
+                <input type="text" className="form-control" id="title" name="Title" value={form.Title} onChange={e => change({ Title: e.target.value })} disabled={!canEdit} required />
+              </div>
+              <label className="form-label">Description</label>
+              <RichTextEditor key={String(canEdit)} value={form.Description} onChange={changeDescription} disabled={!canEdit} height={canEdit ? 300 : 220} />
+            </div>
+          </section>
 
-                        {/* Tabs column */}
-                        <div className="col-md-6">
-                            <ul className="nav nav-tabs mb-3">
-                                <li className="nav-item">
-                                    <button
-                                        className={`nav-link ${activeTab === 'history' ? 'active' : ''}`}
-                                        onClick={() => setActiveTab('history')}
-                                    >
-                                        History
-                                    </button>
-                                </li>
-                                 <li className="nav-item">
-                                    <button
-                                        className={`nav-link ${activeTab === 'links' ? 'active' : ''}`}
-                                        onClick={() => setActiveTab('links')}
-                                    >
-                                        Links
-                                    </button>
-                                </li>
-                              
-                                <li className="nav-item">
-                                    <button
-                                        className={`nav-link ${activeTab === 'attachments' ? 'active' : ''}`}
-                                        onClick={() => setActiveTab('attachments')}
-                                    >
-                                        Attachments
-                                    </button>
-                                </li>
-                                  <li className="nav-item">
-                                    <button
-                                        className={`nav-link ${activeTab === 'revisions' ? 'active' : ''}`}
-                                        onClick={() => {
-                                            setActiveTab('revisions')
-                                            setShowRevisions(true);
-                                        }}
-                                    >
-                                        Revisions
-                                    </button>
-                                </li>
-                            </ul>
+          <section className="card">
+            <div className="card-body">
+              <ul className="nav nav-tabs mb-3">
+                {TABS.map(tab => (
+                  <li className="nav-item" key={tab.key}>
+                    <button type="button" className={`nav-link ${activeTab === tab.key ? 'active' : ''}`} aria-pressed={activeTab === tab.key} onClick={() => setActiveTab(tab.key)}>{tab.label}</button>
+                  </li>
+                ))}
+              </ul>
+              {/* Kept in place while hidden, so a half-written comment is not lost. */}
+              <div hidden={activeTab !== 'activity'}><TicketActivity reloadKey={activityKey} feedbackId={feedbackId} canAddInternalNote={isAdmin} feedbackTypes={feedbackTypes} /></div>
+              {activeTab === 'attachments' && <AttachmentSection feedbackId={feedbackId} />}
+              {activeTab === 'links' && <LinkedFeedbacksSection feedbackId={feedbackId} onChanged={() => setActivityKey(key => key + 1)} />}
+            </div>
+          </section>
+        </div>
 
-                            <div className="border p-3 rounded">
-                                {activeTab === 'history' && (
-                                    <FeedbackHistoryComments feedbackId={feedbackId} />
-                                )}
-
-                                {activeTab === 'links' && (
-                                    <LinkedFeedbacksSection key={feedbackId} feedbackId={feedbackId} />
-                                )}
-
-
-                                {activeTab === 'attachments' && (
-                                    <AttachmentSection key={feedbackId} feedbackId={feedbackId} />
-                                )}
-
-                                 {activeTab === 'revisions' && (
-                                    <div>
-                                        {showRevisions && <FeedbackRevisionHistory key={revisionReloadKey} feedbackId={feedbackId} />}
-                                    </div>
-                                )}
-
-                            </div>
-                        </div>
-                    </div>
+        <aside className="card">
+          <div className="card-body d-grid gap-3">
+            <div>
+              <label className="form-label" htmlFor="status">Status</label>
+              <select className="form-select" id="status" name="Status" value={form.Status} disabled={!isAdmin} onChange={e => change({ Status: Number(e.target.value) })}>
+                {TICKET_STATUS_ORDER.map(status => <option key={status} value={status}>{TicketStatusLabels[status]}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="form-label" htmlFor="priority">Priority</label>
+              <select className="form-select" id="priority" name="Priority" value={form.Priority} disabled={!canEdit} onChange={e => change({ Priority: Number(e.target.value) })}>
+                {EnumToDropdownOptions(TicketPriority).map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="form-label" htmlFor="type">Type</label>
+              <select className="form-select" id="type" name="FeedbackTypeId" value={form.FeedbackTypeId} disabled={!canEdit} onChange={e => change({ FeedbackTypeId: Number(e.target.value) })}>
+                {feedbackTypes.map(t => <option key={t.Id} value={t.Id}>{t.Type}</option>)}
+              </select>
+            </div>
+            {isAdmin && (
+              <>
+                <div>
+                  <label className="form-label" htmlFor="assignee">Assignee</label>
+                  <select className="form-select" id="assignee" name="AssignedToId" value={form.AssignedToId ?? ''} onChange={e => change({ AssignedToId: Number(e.target.value) || null })}>
+                    <option value="">Unassigned</option>
+                    {assignees.map(o => <option key={o.Value} value={o.Value}>{o.Label}</option>)}
+                  </select>
                 </div>
-            </PagePanel>
-        </>
-    );
+                <div>
+                  <label className="form-label" htmlFor="due-date">Due date</label>
+                  <input className="form-control" type="date" id="due-date" name="DueDate" value={form.DueDate ?? ''} onChange={e => change({ DueDate: e.target.value || null })} />
+                </div>
+              </>
+            )}
+            <hr className="my-1" />
+            <dl className="fh-facts">
+              <dt>Client</dt><dd>{ticket.Client}</dd>
+              <dt>Application</dt><dd>{ticket.Application}</dd>
+              <dt>Raised by</dt><dd>{ticket.CreatedBy}</dd>
+              <dt>Raised</dt><dd>{formatToCustomDateTime(ticket.CreatedDate.toString())}</dd>
+            </dl>
+          </div>
+        </aside>
+      </div>
+    </>
+  );
+};
 
-    return (
-        role == ADMIN_ROLE ? (<AdminLayout>
-            {content}
-        </AdminLayout>) : (<AppSwitcherProvider>
-            <ConsumerLayout>
-                {content}
-            </ConsumerLayout>
-        </AppSwitcherProvider>)
-    );
+const EditFeedbackPage: React.FC = () => {
+  const { id } = useParams<{ id: string }>();
+  const { role, loading } = useAuth();
+  if (loading) return <InlineLoader />;
+
+  const isAdmin = role === ADMIN_ROLE;
+  const page = <TicketPage key={id} feedbackId={Number(id)} isAdmin={isAdmin} />;
+  return isAdmin
+    ? <AdminLayout>{page}</AdminLayout>
+    : <AppSwitcherProvider><ConsumerLayout>{page}</ConsumerLayout></AppSwitcherProvider>;
 };
 
 export default EditFeedbackPage;

@@ -1,4 +1,5 @@
-﻿using FeedbackHub.Domain.Entities;
+﻿using System.Net;
+using FeedbackHub.Domain.Entities;
 using FeedbackHub.Domain.Enums;
 using FeedbackHub.Domain.Exceptions;
 using FeedbackHub.Domain.Repositories.Interface;
@@ -24,17 +25,17 @@ namespace FeedbackHub.Domain.Templating
 
             var tokens = await _tokenProviderResolver.CollectTokensAsync(templateType.ToString(), data);
 
-            var subject = ReplacePlaceholders(template.Subject, tokens);
-            var body = ReplacePlaceholders(template.EmailTemplate, tokens);
+            var subject = ReplacePlaceholders(template.Subject, tokens, value => value.ReplaceLineEndings(" "));
+            var body = ReplacePlaceholders(template.EmailTemplate, tokens, WebUtility.HtmlEncode);
 
             return(subject,body);
         }
 
-        private string ReplacePlaceholders(string text, Dictionary<string, string> values)
+        private string ReplacePlaceholders(string text, Dictionary<string, string> values, Func<string, string> escape)
         {
             foreach (var kvp in values)
             {
-                text = text.Replace($"{{{{{kvp.Key}}}}}", kvp.Value);
+                text = text.Replace($"{{{{{kvp.Key}}}}}", escape(kvp.Value ?? string.Empty));
             }
             return text;
         }

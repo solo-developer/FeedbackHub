@@ -9,6 +9,8 @@ import { buildFormData } from '../../../utils/FormDataHelper';
 import { SaveFeedbackDto } from '../../../types/feedback/SaveFeedbackDto';
 import { saveNewFeedbackAsync } from '../../../services/FeedbackService';
 import { useNavigate } from 'react-router-dom';
+import { TicketPriority } from '../../../types/feedback/TicketPriority';
+import { EnumToDropdownOptions } from '../../../utils/EnumHelper';
 
 
 const AddFeedbackPage: React.FC = () => {
@@ -38,7 +40,7 @@ const AddFeedbackPage: React.FC = () => {
     }
     const [formData, setFormData] = useState<Omit<SaveFeedbackDto, 'Attachments'>>({
         FeedbackTypeId: 0,
-        Priority: 0,
+        Priority: TicketPriority.Medium,
         Title: '',
         Description: ''
     });
@@ -107,7 +109,7 @@ const AddFeedbackPage: React.FC = () => {
 
     return (
         <>
-            <PagePanel title='Add Feedback'>
+            <PagePanel title='New Feedback'>
                 <div className="container mt-4">
 
                     <form onSubmit={handleSubmit}>
@@ -131,9 +133,11 @@ const AddFeedbackPage: React.FC = () => {
 
                             <label className="col-sm-2 col-form-label">Priority</label>
                             <div className="col-sm-4">
-                                <input className='form-control' type='number' name="Priority"
-                                    value={formData.Priority}
-                                    onChange={handleChange}></input>
+                                <select className="form-select" name="Priority" value={formData.Priority} onChange={handleChange}>
+                                    {EnumToDropdownOptions(TicketPriority).map(p => (
+                                        <option key={p.value} value={p.value}>{p.label}</option>
+                                    ))}
+                                </select>
                             </div>
                         </div>
 

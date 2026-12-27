@@ -1,8 +1,4 @@
 import React, { useState } from 'react';
-import 'bootstrap/dist/css/bootstrap.min.css';
-import 'bootstrap/dist/js/bootstrap.bundle.min.js'; // Important for dropdowns, sidebar
-import ConsumerNavbar from './Navbar';
-import ConsumerSidebar from './Sidebar';
 import { Route, Routes } from 'react-router-dom';
 import LandingPage from './LandingPage';
 import AddFeedbackPage from './Feedback/AddFeedback';

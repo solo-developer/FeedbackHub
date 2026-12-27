@@ -6,7 +6,7 @@ namespace FeedbackHub.Domain.Dto
     public class SaveFeedbackDto
     {
         public int FeedbackTypeId { get; set; }
-        public int Priority { get; set; }
+        public TicketPriority Priority { get; set; } = TicketPriority.Medium;
         public string Title { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
 
@@ -20,8 +20,12 @@ namespace FeedbackHub.Domain.Dto
         public int FeedbackTypeId { get; set; }
         public string Title { get; set; }
         public TicketStatus Status { get; set; }
-        public int Priority { get; set; }
+        public TicketPriority Priority { get; set; }
         public string Description { get; set; }
+
+        // Used for admins only; ignored when a client saves.
+        public int? AssignedToId { get; set; }
+        public DateOnly? DueDate { get; set; }
     }
 
     public class FeedbackStatusUpdatedEmailNotificationDto

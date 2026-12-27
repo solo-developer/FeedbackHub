@@ -17,6 +17,7 @@ export interface FeedbackBasicDetailDto {
     AssignedTo?: string;
     DueDate?: string;
     IsOverdue?: boolean;
+    IsDueSoon?: boolean;
   }
 
   export interface FeedbackDto extends FeedbackBasicDetailDto{
@@ -25,5 +26,7 @@ export interface FeedbackBasicDetailDto {
     Version : number;
     /** The admin who entered the ticket for the client user, if any. */
     EnteredBy?: string;
+    /** The due date follows from the priority. */
+    HasAutomaticDueDate?: boolean;
   }
   

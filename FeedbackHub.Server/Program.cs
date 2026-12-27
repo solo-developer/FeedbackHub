@@ -214,6 +214,7 @@ namespace FeedbackHub.Server
             services.AddScoped<IApplicationInfoProvider, ApplicationInfoProvider>();
             services.AddScoped<IUserContext, UserContext>();
             services.AddScoped<IAuthTokenService, AuthTokenService>();
+            services.AddHostedService<DueReminderWorker>();
         }
     }
 }

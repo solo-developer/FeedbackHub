@@ -215,6 +215,11 @@ hr { border-color: var(--fh-line-strong); opacity: 1; }
 .fh-bars i { width: 3px; border-radius: 1px; background: var(--fh-line-strong); }
 .fh-bars i:nth-child(1) { height: 35%; } .fh-bars i:nth-child(2) { height: 57%; } .fh-bars i:nth-child(3) { height: 78%; } .fh-bars i:nth-child(4) { height: 100%; }
 .fh-priority-1 .on { background: #7d8791; } .fh-priority-2 .on { background: #2f7dc0; } .fh-priority-3 .on { background: #dd7a05; } .fh-priority-4 .on { background: #c53a31; }
+.fh-due-soon { color: #8f4e00; font-weight: 600; }
+.fh-targets { display: grid; gap: 0.9rem; max-width: 34rem; justify-items: start; }
+.fh-targets p, .fh-targets ul { margin: 0; }
+.fh-targets ul { padding-left: 1.1rem; }
+.fh-target { display: grid; grid-template-columns: 7rem 6rem auto; align-items: center; gap: 0.75rem; }
 .fh-overdue { color: #a32f28; font-weight: 600; }
 
 /* Lists */

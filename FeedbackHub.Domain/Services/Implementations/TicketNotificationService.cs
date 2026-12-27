@@ -22,17 +22,19 @@ namespace FeedbackHub.Domain.Services.Implementations
         private readonly ITicketAccessService _ticketAccessService;
         private readonly IUserNotificationService _userNotificationService;
         private readonly INotificationService _notificationService;
+        private readonly IApplicationInfoProvider _applicationInfoProvider;
         private readonly IEmailContentComposer _emailContentComposer;
         private readonly IEmailSenderService _emailSenderService;
         private readonly ILogger<TicketNotificationService> _logger;
 
-        public TicketNotificationService(IBaseRepository<Feedback> feedbackRepo, IBaseRepository<UserDetail> userRepo, ITicketAccessService ticketAccessService, IUserNotificationService userNotificationService, INotificationService notificationService, IEmailContentComposer emailContentComposer, IEmailSenderService emailSenderService, ILogger<TicketNotificationService> logger)
+        public TicketNotificationService(IBaseRepository<Feedback> feedbackRepo, IBaseRepository<UserDetail> userRepo, ITicketAccessService ticketAccessService, IUserNotificationService userNotificationService, INotificationService notificationService, IApplicationInfoProvider applicationInfoProvider, IEmailContentComposer emailContentComposer, IEmailSenderService emailSenderService, ILogger<TicketNotificationService> logger)
         {
             _feedbackRepo = feedbackRepo;
             _userRepo = userRepo;
             _ticketAccessService = ticketAccessService;
             _userNotificationService = userNotificationService;
             _notificationService = notificationService;
+            _applicationInfoProvider = applicationInfoProvider;
             _emailContentComposer = emailContentComposer;
             _emailSenderService = emailSenderService;
             _logger = logger;
@@ -104,6 +106,12 @@ namespace FeedbackHub.Domain.Services.Implementations
             await AlertAssigneeAsync(ticket, assignedById, $"{assignedBy.FullName} assigned this ticket to you", "Ticket assigned to you", $"{assignedBy.FullName} assigned this ticket to you.");
         });
 
+        public Task DueSoonAsync(int feedbackId, DateOnly today) => RunAsync(feedbackId, async ticket =>
+        {
+            var message = ticket.DueDate == today ? "Due today" : "Due tomorrow";
+            await AlertClientActivityAsync(ticket, message, message, $"This ticket is {message.ToLower()} and its status is still {ticket.Status.GetDisplayName()}.");
+        });
+
         private async Task AlertClientActivityAsync(TicketInfo ticket, string message, string headline, string content, int? exceptUserId = null)
         {
             var admins = await _ticketAccessService.GetActiveAdminsAsync();
@@ -126,6 +134,13 @@ namespace FeedbackHub.Domain.Services.Implementations
 
             var recipients = await _userRepo.GetQueryableWithNoTracking().Where(a => userIds.Contains(a.Id))
                 .Select(a => new { a.FullName, a.ApplicationUser.Email }).ToListAsync();
+
+            // Reminders are not sent from a page, so without the configured address the email could not link to the ticket.
+            if (await _applicationInfoProvider.GetSiteUrl() == string.Empty)
+            {
+                _logger.LogWarning("No email was sent for ticket #{TicketId}, because SiteUrl is not configured", ticket.TicketId);
+                return;
+            }
 
             // One email each, so recipients do not see each other's addresses.
             foreach (var recipient in recipients)
@@ -182,6 +197,7 @@ namespace FeedbackHub.Domain.Services.Implementations
                     Title = a.Title,
                     Status = a.Status,
                     Priority = a.Priority,
+                    DueDate = a.DueDate,
                     TypeId = a.FeedbackTypeId,
                     Type = a.FeedbackType.Type,
                     ClientId = a.User.RegistrationRequest.ClientId,
@@ -211,6 +227,7 @@ namespace FeedbackHub.Domain.Services.Implementations
             public string Title { get; init; } = string.Empty;
             public TicketStatus Status { get; init; }
             public TicketPriority Priority { get; init; }
+            public DateOnly? DueDate { get; init; }
             public int TypeId { get; init; }
             public string Type { get; init; } = string.Empty;
             public int ClientId { get; init; }

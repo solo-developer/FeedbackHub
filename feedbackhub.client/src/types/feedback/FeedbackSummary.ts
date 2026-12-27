@@ -9,6 +9,7 @@ export interface FeedbackSummaryDto {
   // Sent to admins only.
   UnassignedCount?: number;
   OverdueCount?: number;
+  DueSoonCount?: number;
 }
 
 export interface FeedbackTrendDto {

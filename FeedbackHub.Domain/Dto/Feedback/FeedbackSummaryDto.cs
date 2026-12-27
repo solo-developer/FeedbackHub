@@ -16,6 +16,8 @@ namespace FeedbackHub.Domain.Dto.Feedback
         public int? UnassignedCount { get; set; }
         /// <summary>Tickets overdue today, whenever they were raised. Null for clients.</summary>
         public int? OverdueCount { get; set; }
+        /// <summary>Tickets due today or tomorrow. Null for clients.</summary>
+        public int? DueSoonCount { get; set; }
     }
 
     public class FeedbackTypeCountDto

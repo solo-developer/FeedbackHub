@@ -19,5 +19,6 @@ export interface BoardFeedbackDetailDto{
   AssignedTo? : string;
   DueDate? : string;
   IsOverdue? : boolean;
+  IsDueSoon? : boolean;
   FeedbackType : FeedbackTypeDto
 }

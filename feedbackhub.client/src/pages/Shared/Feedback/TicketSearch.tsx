@@ -75,7 +75,7 @@ const TicketSearchPage: React.FC<TicketSearchPageProps> = ({ isAdmin = false, ap
       { key: 'client', label: 'Client', values: named(options.clients) },
       { key: 'application', label: 'Application', values: named(options.applications) },
       { key: 'due', label: 'Due date', values: DUE_DATES },
-      { key: 'is', label: 'Overdue', values: [{ value: 'overdue', label: 'Overdue' }] },
+      { key: 'is', label: 'Overdue or due soon', values: [{ value: 'overdue', label: 'Overdue' }, { value: 'due-soon', label: 'Due today or tomorrow' }] },
     ] : []),
     { key: 'raised-by', label: 'Raised by', values: isAdmin ? named(options.users) : [ME] },
     { key: 'raised', label: 'Raised date', values: PAST_DATES },

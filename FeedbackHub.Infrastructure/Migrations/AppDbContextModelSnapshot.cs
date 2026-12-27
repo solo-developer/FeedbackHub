@@ -256,6 +256,9 @@ namespace FeedbackHub.Infrastructure.Migrations
                     b.Property<int?>("AssignedToId")
                         .HasColumnType("int");
 
+                    b.Property<DateOnly?>("AutomaticDueDateFrom")
+                        .HasColumnType("date");
+
                     b.Property<DateTime>("CreatedDate")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
@@ -269,6 +272,9 @@ namespace FeedbackHub.Infrastructure.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<DateOnly?>("DueDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("DueReminderFor")
                         .HasColumnType("date");
 
                     b.Property<int?>("EnteredById")

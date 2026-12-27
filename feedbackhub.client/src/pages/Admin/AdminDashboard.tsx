@@ -13,6 +13,7 @@ import AdminFeedbackListPage from './AdminFeedbackList';
 import TicketSearchPage from '../Shared/Feedback/TicketSearch';
 import AdminLayout from './AdminLayout';
 import NewTicketPage from './NewTicket';
+import ResponseTargetsPage from './ResponseTargets';
 import LandingPage from './LandingPage';
 import ClientOverviewPage from './ClientOverview';
 import ClientOverviewDetailPage from './ClientOverviewDetail';
@@ -34,6 +35,7 @@ const AdminDashboard = () => {
         <Route path="feedback-type" element={<FeedbackTypeIndexPage />} />
         <Route path="registration-requests" element={<RegistrationRequestPage />} />
         <Route path="clients" element={<ClientOrganizationIndexPage />} />
+        <Route path="response-targets" element={<ResponseTargetsPage />} />
         <Route path="email-configuration" element={<EmailConfiguration />} />
         <Route path="applications" element={<ApplicationIndexPage />} />
         <Route path="/admin-users" element={<UsersPage userType="Admin" />} />

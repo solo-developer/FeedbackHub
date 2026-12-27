@@ -21,6 +21,7 @@ namespace FeedbackHub.Domain.Dto.Feedback
         public string? AssignedTo { get; set; }
         public DateOnly? DueDate { get; set; }
         public bool? IsOverdue => DueDate == null ? null : TicketRules.IsOverdue(Status, DueDate, DateOnly.FromDateTime(DateTime.Today));
+        public bool? IsDueSoon => DueDate == null ? null : TicketRules.IsDueSoon(Status, DueDate, DateOnly.FromDateTime(DateTime.Today));
 
     }
 
@@ -32,6 +33,8 @@ namespace FeedbackHub.Domain.Dto.Feedback
         public int Version { get; set; }
         /// <summary>The admin who entered the ticket for the client user, if any.</summary>
         public string? EnteredBy { get; set; }
+        /// <summary>The due date follows from the priority. Left empty for clients.</summary>
+        public bool? HasAutomaticDueDate { get; set; }
     }
 
     public class BoardFeedbackDetailDto
@@ -46,6 +49,7 @@ namespace FeedbackHub.Domain.Dto.Feedback
         public string? AssignedTo { get; set; }
         public DateOnly? DueDate { get; set; }
         public bool? IsOverdue => DueDate == null ? null : TicketRules.IsOverdue(Status, DueDate, DateOnly.FromDateTime(DateTime.Today));
+        public bool? IsDueSoon => DueDate == null ? null : TicketRules.IsDueSoon(Status, DueDate, DateOnly.FromDateTime(DateTime.Today));
         public required FeedbackTypeDto FeedbackType { get; set; }
     }
 

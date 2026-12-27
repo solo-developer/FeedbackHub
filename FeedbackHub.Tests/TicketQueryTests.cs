@@ -95,6 +95,8 @@ namespace FeedbackHub.Tests
         [InlineData("assignee:\"Niroj Dahal\"", true)]
         [InlineData("assignee:none", false)]
         [InlineData("is:overdue", true)]
+        [InlineData("is:due-soon", false)]
+        [InlineData("is:\"due soon\"", false)]
         public void Filters_match_their_field(string? query, bool expected) => Assert.Equal(expected, Matches(query));
 
         [Theory]

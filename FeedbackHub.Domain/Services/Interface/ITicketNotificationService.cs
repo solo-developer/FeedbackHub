@@ -11,6 +11,8 @@ namespace FeedbackHub.Domain.Services.Interface
         Task TicketRaisedAsync(int feedbackId);
         Task CommentAddedAsync(int feedbackId, int authorId, string comment, bool isInternal);
         Task StatusChangedAsync(int feedbackId, int changedById, TicketStatus oldStatus);
+        /// <summary>Reminds the assignee, or the team if there is none, that a ticket is due.</summary>
+        Task DueSoonAsync(int feedbackId, DateOnly today);
         Task AssignedAsync(int feedbackId, int assignedById);
     }
 }

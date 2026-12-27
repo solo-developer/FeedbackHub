@@ -43,6 +43,7 @@ const AdminFeedbackListPage: React.FC<{ assignedToMe?: boolean }> = ({ assignedT
     AssignedToId: filters.number('assignee'),
     Unassigned: filters.text('assignee') === 'none',
     Overdue: filters.text('overdue') === '1',
+    DueSoon: filters.text('dueSoon') === '1',
     FromDate: filters.text('from') || undefined,
     ToDate: filters.text('to') || undefined,
     Search: filters.text('q') || undefined,
@@ -84,6 +85,7 @@ const AdminFeedbackListPage: React.FC<{ assignedToMe?: boolean }> = ({ assignedT
     { key: 'from', label: 'Raised from', type: 'date' },
     { key: 'to', label: 'Raised to', type: 'date' },
     { key: 'overdue', label: 'Overdue only', type: 'toggle' },
+    { key: 'dueSoon', label: 'Due today or tomorrow only', type: 'toggle' },
   ];
 
   return (

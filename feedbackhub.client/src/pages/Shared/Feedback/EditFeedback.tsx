@@ -158,7 +158,7 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
           <div className="d-flex flex-wrap align-items-center gap-3">
             <StatusBadge status={ticket.Status} />
             <PriorityBadge priority={ticket.Priority} />
-            <DueDateLabel dueDate={ticket.DueDate} isOverdue={ticket.IsOverdue} />
+            <DueDateLabel dueDate={ticket.DueDate} isOverdue={ticket.IsOverdue} isDueSoon={ticket.IsDueSoon} />
           </div>
         </div>
         <div className="d-flex align-items-center gap-2">
@@ -253,6 +253,7 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
                 <div>
                   <label className="form-label" htmlFor="due-date">Due date</label>
                   <input className="form-control" type="date" id="due-date" name="DueDate" value={form.DueDate ?? ''} onChange={e => change({ DueDate: e.target.value || null })} />
+                  {ticket.HasAutomaticDueDate && form.DueDate === saved?.DueDate && <span className="fh-sub">Follows from the priority, until you change it.</span>}
                 </div>
               </>
             )}

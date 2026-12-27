@@ -1,4 +1,5 @@
-﻿using FeedbackHub.Domain.Enums;
+﻿using FeedbackHub.Domain.Dto;
+using FeedbackHub.Domain.Enums;
 using FeedbackHub.Domain.Exceptions;
 using FeedbackHub.Domain.Helpers;
 
@@ -22,36 +23,43 @@ namespace FeedbackHub.Domain.Entities
             this.ModifiedDate = DateTime.Now;
         }
 
+        /// <summary>Sets the due date of a new ticket from its priority.</summary>
+        public void StartResponseTarget(ResponseTargetsDto targets, DateOnly today)
+        {
+            this.AutomaticDueDateFrom = today;
+            this.DueDate = targets.DueDateFor(this.Priority, today, today);
+        }
+
         /// <summary>
         /// A client may edit the details while the ticket is open, and may confirm or reopen it once resolved.
         /// </summary>
-        public void UpdateByClient(int userId, int feedbackTypeId, TicketPriority priority, string title, string description, TicketStatus status)
+        public void UpdateByClient(int userId, int feedbackTypeId, TicketPriority priority, string title, string description, TicketStatus status, ResponseTargetsDto? targets = null)
         {
             var detailsChanged = feedbackTypeId != this.FeedbackTypeId || priority != this.Priority || title != this.Title || description != this.Description;
             if (detailsChanged && this.Status != TicketStatus.Open)
                 throw new InvalidStateTransitionException("This ticket can no longer be edited because work on it has started. Please add a comment instead.");
             EnsureClientCanMoveTo(status);
 
-            Update(userId, feedbackTypeId, priority, title, description, status, this.AssignedTo, this.DueDate);
+            Update(userId, feedbackTypeId, priority, title, description, status, this.AssignedTo, this.DueDate, targets);
         }
 
-        public void UpdateByAdmin(int userId, int feedbackTypeId, TicketPriority priority, string title, string description, TicketStatus status, UserDetail? assignedTo, DateOnly? dueDate)
+        public void UpdateByAdmin(int userId, int feedbackTypeId, TicketPriority priority, string title, string description, TicketStatus status, UserDetail? assignedTo, DateOnly? dueDate, ResponseTargetsDto? targets = null)
         {
-            Update(userId, feedbackTypeId, priority, title, description, status, assignedTo, dueDate);
+            Update(userId, feedbackTypeId, priority, title, description, status, assignedTo, dueDate, targets);
         }
 
         /// <summary>Changes only what admins manage. Returns false, leaving the ticket untouched, when it already is as asked.</summary>
-        public bool UpdateWorkflow(int userId, TicketStatus status, UserDetail? assignedTo, DateOnly? dueDate)
+        public bool UpdateWorkflow(int userId, TicketStatus status, UserDetail? assignedTo, DateOnly? dueDate, ResponseTargetsDto? targets = null)
         {
             if (status == this.Status && assignedTo?.Id == this.AssignedToId && dueDate == this.DueDate) return false;
-            Update(userId, this.FeedbackTypeId, this.Priority, this.Title, this.Description, status, assignedTo, dueDate);
+            Update(userId, this.FeedbackTypeId, this.Priority, this.Title, this.Description, status, assignedTo, dueDate, targets);
             return true;
         }
 
-        public void UpdateStatusByClient(int userId, TicketStatus status)
+        public void UpdateStatusByClient(int userId, TicketStatus status, ResponseTargetsDto? targets = null)
         {
             EnsureClientCanMoveTo(status);
-            UpdateStatus(userId, status);
+            UpdateStatus(userId, status, targets);
         }
 
         private void EnsureClientCanMoveTo(TicketStatus status)
@@ -65,10 +73,11 @@ namespace FeedbackHub.Domain.Entities
             if (!Enum.IsDefined(value)) throw new InvalidValueException($"'{value}' is not a valid {(value is TicketPriority ? "priority" : "status")}.");
         }
 
-        private void Update(int userId, int feedbackTypeId, TicketPriority priority, string title, string description, TicketStatus status, UserDetail? assignedTo, DateOnly? dueDate)
+        private void Update(int userId, int feedbackTypeId, TicketPriority priority, string title, string description, TicketStatus status, UserDetail? assignedTo, DateOnly? dueDate, ResponseTargetsDto? targets)
         {
             EnsureDefined(priority);
             EnsureDefined(status);
+            dueDate = ApplyResponseTarget(priority, status, dueDate, targets);
 
             var revision = new FeedbackRevision(this.Id, userId);
 
@@ -79,7 +88,7 @@ namespace FeedbackHub.Domain.Entities
             TrackChangeIfDifferent(revision, TrackedField.Status, this.Status.ToString(), status.ToString());
             if (this.AssignedToId != assignedTo?.Id)
                 TrackChangeIfDifferent(revision, TrackedField.AssignedTo, this.AssignedTo?.FullName, assignedTo?.FullName);
-            TrackChangeIfDifferent(revision, TrackedField.DueDate, this.DueDate?.ToString("yyyy-MM-dd"), dueDate?.ToString("yyyy-MM-dd"));
+            TrackDueDate(revision, dueDate);
 
             if (revision.ChangedFields.Count > 0)
             {
@@ -97,18 +106,45 @@ namespace FeedbackHub.Domain.Entities
             MarkChanged();
         }
 
-        public void UpdateStatus(int userId, TicketStatus status)
+        public void UpdateStatus(int userId, TicketStatus status, ResponseTargetsDto? targets = null)
         {
             EnsureDefined(status);
+            var dueDate = ApplyResponseTarget(this.Priority, status, this.DueDate, targets);
             var revision = new FeedbackRevision(this.Id, userId);
             TrackChangeIfDifferent(revision, TrackedField.Status, this.Status.ToString(), status.ToString());
+            TrackDueDate(revision, dueDate);
             if (revision.ChangedFields.Count > 0)
             {
                 this.Revisions.Add(revision);
             }
             this.Status = status;
+            this.DueDate = dueDate;
             MarkChanged();
         }
+
+        /// <summary>
+        /// The due date to use. One set by hand always wins. Otherwise it follows the priority, counted from the day
+        /// the ticket was raised, or reopened after it was finished.
+        /// </summary>
+        private DateOnly? ApplyResponseTarget(TicketPriority priority, TicketStatus status, DateOnly? dueDate, ResponseTargetsDto? targets)
+        {
+            if (dueDate != this.DueDate)
+            {
+                this.AutomaticDueDateFrom = null;
+                return dueDate;
+            }
+            if (targets == null || this.AutomaticDueDateFrom == null) return dueDate;
+
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            var isReopened = TicketRules.IsActive(status) && TicketRules.IsFinished(this.Status);
+            if (!isReopened && priority == this.Priority) return dueDate;
+
+            if (isReopened) this.AutomaticDueDateFrom = today;
+            return targets.DueDateFor(priority, this.AutomaticDueDateFrom.Value, today);
+        }
+
+        private void TrackDueDate(FeedbackRevision revision, DateOnly? dueDate) =>
+            TrackChangeIfDifferent(revision, TrackedField.DueDate, this.DueDate?.ToString("yyyy-MM-dd"), dueDate?.ToString("yyyy-MM-dd"));
 
         private void SetDescription(string description)
         {
@@ -145,8 +181,12 @@ namespace FeedbackHub.Domain.Entities
         public bool IsDeleted { get; private set; }
 
         public int? AssignedToId { get; private set; }
-        /// <summary>Set by hand by an admin. Not shown to clients.</summary>
+        /// <summary>Set by an admin, or from the priority. Not shown to clients.</summary>
         public DateOnly? DueDate { get; private set; }
+        /// <summary>The day the due date is counted from while it follows the priority. Null once it is set by hand.</summary>
+        public DateOnly? AutomaticDueDateFrom { get; private set; }
+        /// <summary>The due date people were last reminded of.</summary>
+        public DateOnly? DueReminderFor { get; private set; }
 
         public DateTime ModifiedDate { get; private set; }
 

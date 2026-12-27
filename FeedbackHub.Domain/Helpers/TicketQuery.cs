@@ -161,7 +161,8 @@ namespace FeedbackHub.Domain.Helpers
                     }
                     case "is" when _viewer.IsAdmin:
                         if (name == "overdue") return TicketRules.OverdueOn(_today);
-                        throw new InvalidValueException($"\"{value}\" cannot be used with \"is:\". Use is:overdue.");
+                        if (name.Replace(' ', '-') == "due-soon") return TicketRules.DueSoonOn(_today);
+                        throw new InvalidValueException($"\"{value}\" cannot be used with \"is:\". Use is:overdue or is:due-soon.");
                     default:
                         var fields = "status, priority, type, raised-by, raised, updated" + (_viewer.IsAdmin ? ", client, application, assignee, due, is" : "");
                         throw new InvalidValueException($"There is no filter called \"{field}\". Use {fields}, or put the text in quotes to look for it in tickets.");

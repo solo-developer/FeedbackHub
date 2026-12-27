@@ -3,6 +3,15 @@ import { TicketStatus, TicketStatusLabels } from '../types/feedback/TicketStatus
 import { TicketPriority, TicketPriorityLabels } from '../types/feedback/TicketPriority';
 import { formatDate } from '../utils/DateHelper';
 
+/** Today and tomorrow by name, other days as a date. */
+const describeDay = (date: string) => {
+  const day = (offset: number) => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset).toLocaleDateString('en-CA'); // yyyy-mm-dd
+  };
+  return date === day(0) ? 'today' : date === day(1) ? 'tomorrow' : formatDate(date);
+};
+
 export const StatusBadge: React.FC<{ status: TicketStatus }> = ({ status }) => (
   <span className={`fh-badge fh-status-${status}`}><span className="fh-dot" />{TicketStatusLabels[status]}</span>
 );
@@ -14,6 +23,8 @@ export const PriorityBadge: React.FC<{ priority: TicketPriority }> = ({ priority
   </span>
 );
 
-export const DueDateLabel: React.FC<{ dueDate?: string | null; isOverdue?: boolean }> = ({ dueDate, isOverdue }) => dueDate
-  ? <span className={isOverdue ? 'fh-overdue' : ''}>{isOverdue ? 'Overdue, ' : 'Due '}{formatDate(dueDate)}</span>
-  : null;
+export const DueDateLabel: React.FC<{ dueDate?: string | null; isOverdue?: boolean; isDueSoon?: boolean }> = ({ dueDate, isOverdue, isDueSoon }) => {
+  if (!dueDate) return null;
+  if (isOverdue) return <span className="fh-overdue">Overdue, {formatDate(dueDate)}</span>;
+  return <span className={isDueSoon ? 'fh-due-soon' : ''}>Due {isDueSoon ? describeDay(dueDate) : formatDate(dueDate)}</span>;
+};

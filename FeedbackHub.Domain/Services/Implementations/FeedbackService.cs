@@ -242,9 +242,6 @@ namespace FeedbackHub.Domain.Services.Implementations
             if (!userNotificationSubscription.FeedbackTypeIds.Contains(entity.FeedbackTypeId))
                 return;
 
-            if (!userNotificationSubscription.TriggerStates.Contains(NotificationTriggerStateLevel.AllChanges) && !userNotificationSubscription.TriggerStates.Select(a => (int)a).Contains((int)entity.Status))
-                return;
-
             var (subject, body) = await _emailContentComposerService.ComposeAsync(TemplateType.FeedbackCommentAdded, dto.Model);
 
             _emailSenderService.SendEmailAsync(new EmailMessageDto
@@ -436,7 +433,7 @@ namespace FeedbackHub.Domain.Services.Implementations
 
         private async Task<bool> IsValidForNotification(int userId, Feedback entity, TicketStatus oldStatus, TicketStatus newStatus)
         {
-            if (userId == entity.UserId || newStatus == entity.Status)
+            if (userId == entity.UserId || newStatus == oldStatus)
                 return false;
             var userNotificationSubscription = await _userNotificationService.GetSetting(entity.UserId, entity.ApplicationId);
             if (!userNotificationSubscription.NotifyOnStatusChange)

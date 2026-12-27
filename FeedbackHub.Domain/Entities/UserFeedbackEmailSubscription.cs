@@ -39,8 +39,7 @@ namespace FeedbackHub.Domain.Entities
 
         public void AddTriggerStates(List<NotificationTriggerStateLevel> triggerStates)
         {
-            if (triggerStates.Any())
-                TriggerStates.Clear();
+            TriggerStates.Clear();
             if(this.NotifyOnStatusChange == false)
                 return;
 

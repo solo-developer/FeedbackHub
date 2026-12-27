@@ -22,7 +22,7 @@ namespace FeedbackHub.Domain.Entities
         public void UpdateFeedback(int userId, int feedbackTypeId, int priority, string title, string description, TicketStatus status)
         {
 
-            var revision = new FeedbackRevision(this.Id, this.UserId);
+            var revision = new FeedbackRevision(this.Id, userId);
 
             TrackChangeIfDifferent(revision, TrackedField.FeedbackTypeId, this.FeedbackTypeId.ToString(), feedbackTypeId.ToString());
             TrackChangeIfDifferent(revision, TrackedField.Priority, this.Priority.ToString(), priority.ToString());
@@ -45,7 +45,7 @@ namespace FeedbackHub.Domain.Entities
 
         public void UpdateStatus(int userId, TicketStatus status)
         {
-            var revision = new FeedbackRevision(this.Id, this.UserId);
+            var revision = new FeedbackRevision(this.Id, userId);
             TrackChangeIfDifferent(revision, TrackedField.Status, this.Status.ToString(), status.ToString());
             if (revision.ChangedFields.Count > 0)
             {
@@ -98,7 +98,7 @@ namespace FeedbackHub.Domain.Entities
                 throw new DuplicateItemException("The feedbacks are already linked.");
             this.SourceLinks.Add(new FeedbacksLink(this.Id, targetFeedbackId, userId, linkType));
 
-            var revision = new FeedbackRevision(this.Id, this.UserId);
+            var revision = new FeedbackRevision(this.Id, userId);
             TrackChangeIfDifferent(revision, TrackedField.LinkedTicket, null, $"#{targetFeedback.TicketId} ({linkType.ToString()})");
 
             if (revision.ChangedFields.Count > 0)

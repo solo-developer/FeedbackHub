@@ -31,7 +31,7 @@ namespace FeedbackHub.Domain.Templating
                 ["TicketId"] = feedback.TicketId.ToString(),
                 ["TicketTitle"] = feedback.Title,
                 ["CommentContent"] = request.Comment,
-                ["TicketUrl"] = $"{_applicationInfoProvider.GetSiteUrl()}/feedback/{feedback.Id}",
+                ["TicketUrl"] = $"{await _applicationInfoProvider.GetSiteUrl()}/feedback/{feedback.Id}",
             };
         }
     }

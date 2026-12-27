@@ -39,7 +39,9 @@ namespace FeedbackHub.Domain.Services.Implementations
                         dto.Model.NotifyOnCommentMade,
                         dto.Model.NotifyOnStatusChange
                     );
-              
+
+                userNotification.NotifyOnCommentMade = dto.Model.NotifyOnCommentMade;
+                userNotification.NotifyOnStatusChange = dto.Model.NotifyOnStatusChange;
                 userNotification.AddFeedbackTypeSubscriptions(dto.Model.FeedbackTypeIds);
                 userNotification.AddTriggerStates(dto.Model.TriggerStates);
                 await _repo.AddOrUpdateAsync(userNotification, userNotification.Id);

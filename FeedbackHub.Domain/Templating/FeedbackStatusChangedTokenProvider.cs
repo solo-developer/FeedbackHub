@@ -33,7 +33,7 @@ namespace FeedbackHub.Domain.Templating
                 ["TicketTitle"] = feedback.Title,
                 ["OldStatus"] = request.OldStatus.ToString(),
                 ["NewStatus"] = feedback.Status.ToString(),
-                ["TicketUrl"] = $"{_applicationInfoProvider.GetSiteUrl()}/feedback/{feedback.Id}",
+                ["TicketUrl"] = $"{await _applicationInfoProvider.GetSiteUrl()}/feedback/{feedback.Id}",
             };
         }
     }

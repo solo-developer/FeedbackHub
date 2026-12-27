@@ -51,8 +51,7 @@ namespace FeedbackHub.Domain.Services.Implementations
         {
             using (TransactionScope tx = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
             {
-                if (await IsClientDuplicate(request))
-                    throw new DuplicateItemException("Client is already added");
+                await EnsureCodeIsFreeAsync(request);
                 var client = new Domain.Entities.Client(request.Name, request.Code, request.ApplicationIds);
                 await _clientRepo.InsertAsync(client);
                 tx.Complete();
@@ -63,8 +62,7 @@ namespace FeedbackHub.Domain.Services.Implementations
         {
             using (TransactionScope tx = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
             {
-                if (await IsClientDuplicate(request))
-                    throw new DuplicateItemException("Client is already added");
+                await EnsureCodeIsFreeAsync(request);
 
                 var client = await _clientRepo.GetByIdAsync(request.Id) ?? throw new ItemNotFoundException("Client not found.");
                 client.Update(request.Name, request.Code, request.ApplicationIds);
@@ -75,11 +73,16 @@ namespace FeedbackHub.Domain.Services.Implementations
             }
         }
 
-        private async Task<bool> IsClientDuplicate(ClientSaveDto client)
+        /// <summary>Codes identify clients on the board and in lists, so a disabled client keeps its code too.</summary>
+        private async Task EnsureCodeIsFreeAsync(ClientSaveDto request)
         {
-            var clientWithSameDetail = await _clientRepo.FindAsync(a => a.Id != client.Id && a.IsEnabled ==false && a.Code.Equals(client.Code));
+            request.Code = request.Code?.Trim() ?? string.Empty;
 
-            return clientWithSameDetail != null;
+            var other = await _clientRepo.GetQueryableWithNoTracking()
+                .Where(a => a.Id != request.Id && a.Code == request.Code)
+                .Select(a => new { a.Name, a.IsEnabled }).FirstOrDefaultAsync();
+            if (other != null)
+                throw new DuplicateItemException($"The code '{request.Code}' is already used by {other.Name}{(other.IsEnabled ? "" : ", which is disabled")}. Please choose another code.");
         }
     }
 }

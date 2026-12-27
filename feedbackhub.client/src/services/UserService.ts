@@ -1,5 +1,5 @@
 import { faL } from '@fortawesome/free-solid-svg-icons';
-import { ChangePasswordDto } from '../types/account/ChangePasswordDto';
+import { ChangePasswordDto, CompletePasswordResetDto } from '../types/account/ChangePasswordDto';
 import { CreateAdminUserDto } from '../types/account/CreateAdminUserDto';
 import { ApplicationAccessDto, ClientUserDetailDto, UpdateAdminAccessDto, UserProfileDto } from '../types/account/UserDetailDto';
 import { UserFilterDto } from '../types/account/UserFilterDto';
@@ -7,6 +7,7 @@ import { GenericDropdownDto } from '../types/GenericDropdownDto';
 import { PaginatedDataResponseDto } from '../types/PaginatedDataResponseDto';
 import { ServiceResponseType } from '../types/ServiceResponseType';
 import api from '../utils/HttpMiddleware';
+import { describeSignInError } from '../utils/describeSignInError';
 import { isSuccess, parseMessage, parseData, parseResponseType } from '../utils/HttpResponseParser';
 
 
@@ -105,6 +106,36 @@ export const changePasswordAsync = async (dto: ChangePasswordDto): Promise<Servi
         }
     } catch (err) {
         return { Success: false, Message: 'Failed to change password', ResponseType: 'error' };
+    }
+};
+
+export const forgotPasswordAsync = async (dto: { Email: string }): Promise<ServiceResponseType<any>> => {
+    try {
+        const response = await api.post('/account/forgot-password', dto);
+
+        if (isSuccess(response)) {
+            return { Success: true, Data: parseData<any>(response) } as ServiceResponseType<any>;
+        }
+        else {
+            return { Success: false, ResponseType: parseResponseType(response), Message: parseMessage(response) } as ServiceResponseType<any>;
+        }
+    } catch (err) {
+        return { Success: false, Message: describeSignInError(err, 'Failed to request a password reset'), ResponseType: 'error' };
+    }
+};
+
+export const completePasswordResetAsync = async (dto: CompletePasswordResetDto): Promise<ServiceResponseType<any>> => {
+    try {
+        const response = await api.post('/account/reset-password', dto);
+
+        if (isSuccess(response)) {
+            return { Success: true, Data: parseData<any>(response) } as ServiceResponseType<any>;
+        }
+        else {
+            return { Success: false, ResponseType: parseResponseType(response), Message: parseMessage(response) } as ServiceResponseType<any>;
+        }
+    } catch (err) {
+        return { Success: false, Message: describeSignInError(err, 'Failed to change password'), ResponseType: 'error' };
     }
 };
 

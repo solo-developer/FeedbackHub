@@ -43,7 +43,7 @@ namespace FeedbackHub.Server.DataSeeder
         {
             await AddEmailTemplateIfNotExists(context, Domain.Enums.TemplateType.RegistrationRequestAccepted, "Registration request approved", "ApprovalOfRegistrationRequest.html");
 
-            await AddEmailTemplateIfNotExists(context, Domain.Enums.TemplateType.PasswordReset, "Password Reset", "PasswordReset.html");
+            await AddEmailTemplateIfNotExists(context, Domain.Enums.TemplateType.PasswordResetLink, "Reset your password", "PasswordResetLink.html");
 
             await AddEmailTemplateIfNotExists(context, Domain.Enums.TemplateType.AccountCreated, "Account Created", "AccountCreated.html");
 

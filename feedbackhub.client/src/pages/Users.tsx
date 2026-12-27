@@ -57,7 +57,7 @@ const UsersPage: React.FC<UsersPageProps> = ({ userType }) => {
         try {
             const response = await resetPasswordAsync(userId);
             if (response.Success) {
-                showToast("Password reset successfully. Password is sent in email", response.ResponseType, {
+                showToast("The user was emailed a link to choose a new password", 'success', {
                     autoClose: 3000,
                     draggable: true
                 });
@@ -70,7 +70,7 @@ const UsersPage: React.FC<UsersPageProps> = ({ userType }) => {
             }
 
         } catch (err) {
-            showToast('Failed to reset password', 'error');
+            showToast('Failed to send the password reset link', 'error');
         }
     }
 
@@ -322,7 +322,7 @@ const UsersPage: React.FC<UsersPageProps> = ({ userType }) => {
                             )}
 
 
-                            <RowAction icon={faKey} label="Reset Password" onClick={() => ResetPasswordClicked(row.original.Id)} />
+                            <RowAction icon={faKey} label="Send password reset link" onClick={() => ResetPasswordClicked(row.original.Id)} />
                         </div>
                     );
                 }

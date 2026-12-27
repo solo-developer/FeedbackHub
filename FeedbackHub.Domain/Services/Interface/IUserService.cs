@@ -11,7 +11,6 @@ namespace FeedbackHub.Domain.Services.Interface
         Task<List<ApplicationDto>> GetSubscriptionsOfUser(int userId);
         Task DeleteAsync(int id);
         Task UndoDeleteAsync(int id);
-        Task ResetPasswordAsync(int userId);
         Task CreateAdminUserAsync(GenericDto<CreateUserDto> dto);
         Task ChangePasswordAsync(GenericDto<ChangePasswordDto> dto);
         Task<UserProfileDto> GetUserProfileAsync(int userId);

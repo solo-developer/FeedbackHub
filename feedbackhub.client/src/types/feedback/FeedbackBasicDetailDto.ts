@@ -22,5 +22,6 @@ export interface FeedbackBasicDetailDto {
   export interface FeedbackDto extends FeedbackBasicDetailDto{
     Description : string;
     FeedbackTypeId : number;
+    Version : number;
   }
   

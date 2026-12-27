@@ -33,6 +33,10 @@ namespace FeedbackHub.Infrastructure.EFConfigurations
                 .IsRequired()
                 .HasConversion<int>(); 
 
+            builder.Property(f => f.Version)
+                .HasDefaultValue(1)
+                .IsConcurrencyToken();
+
             // Relationships
             builder.HasOne(f => f.User)
                 .WithMany() 

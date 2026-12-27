@@ -23,6 +23,9 @@ namespace FeedbackHub.Domain.Dto
         public TicketPriority Priority { get; set; }
         public string Description { get; set; }
 
+        /// <summary>The version the user was editing. Saving is refused if the ticket has changed since.</summary>
+        public int Version { get; set; }
+
         // Used for admins only; ignored when a client saves.
         public int? AssignedToId { get; set; }
         public DateOnly? DueDate { get; set; }

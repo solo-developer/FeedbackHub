@@ -110,7 +110,7 @@ export const updateFeedbackAsync = async (dto: FeedbackUpdateDto): Promise<Servi
             return { Success: true } as ServiceResponseType<any>;
         }
         else {
-            return { Success: false, ResponseType: parseResponseType(response), Message: parseMessage(response) } as ServiceResponseType<any>;
+            return { Success: false, ResponseType: parseResponseType(response), Message: parseMessage(response), Data: parseData<any>(response) } as ServiceResponseType<any>;
         }
     } catch (err) {
         return { Success: false, Message: 'Failed to update feedback', ResponseType: 'error' };
@@ -250,7 +250,7 @@ export const updateStatusAsync = async (dto: FeedbackStatusUpdateDto): Promise<S
             return { Success: true } as ServiceResponseType<any>;
         }
         else {
-            return { Success: false, ResponseType: parseResponseType(response), Message: parseMessage(response) } as ServiceResponseType<any>;
+            return { Success: false, ResponseType: parseResponseType(response), Message: parseMessage(response), Data: parseData<any>(response) } as ServiceResponseType<any>;
         }
     } catch (err) {
         return { Success: false, Message: 'Failed to update status', ResponseType: 'error' };

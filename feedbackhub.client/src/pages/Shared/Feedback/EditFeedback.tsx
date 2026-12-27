@@ -9,6 +9,7 @@ import { ADMIN_ROLE } from '../../../utils/Constants';
 import { EnumToDropdownOptions } from '../../../utils/EnumHelper';
 import { formatToCustomDateTime } from '../../../utils/DateHelper';
 import { handleApiResponse } from '../../../utils/ResponseHandler';
+import { mergeTicketEdits } from '../../../utils/mergeTicketEdits';
 import { useUnsavedWarning } from '../../../utils/useUnsavedWarning';
 import { getAssigneeOptionsAsync, getFeedbackByIdAsync, updateFeedbackAsync, updateStatusAsync } from '../../../services/FeedbackService';
 import { getAllFeedbackTypesAsync } from '../../../services/FeedbackTypeService';
@@ -37,6 +38,7 @@ const toForm = (ticket: FeedbackDto): FeedbackUpdateDto => ({
   Description: ticket.Description,
   AssignedToId: ticket.AssignedToId ?? null,
   DueDate: ticket.DueDate ?? null,
+  Version: ticket.Version,
 });
 
 const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedbackId, isAdmin }) => {
@@ -52,6 +54,8 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
   const [assigneeOptions, setAssigneeOptions] = useState<GenericDropdownDto<number, string>[]>([]);
   const [activeTab, setActiveTab] = useState<Tab>('activity');
   const [activityKey, setActivityKey] = useState(0);
+  const [conflict, setConflict] = useState<{ changedByOthers: string; changedByBoth: string }>();
+  const [editorKey, setEditorKey] = useState(0);
 
   const hasChanges = JSON.stringify(form) !== JSON.stringify(saved);
   useUnsavedWarning(hasChanges);
@@ -62,6 +66,7 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
       setTicket(response.Data);
       setSaved(toForm(response.Data));
       setForm(toForm(response.Data));
+      setConflict(undefined);
     } else {
       setIsMissing(true);
       showToast(response.Message, response.ResponseType);
@@ -99,17 +104,33 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
     loadTicket();
   };
 
+  // Someone else saved first: show their version with the unsaved edits kept on top, to be checked and saved again.
+  const takeLatest = async () => {
+    const response = await getFeedbackByIdAsync(feedbackId);
+    if (!response.Success) return showToast(response.Message, response.ResponseType);
+    const merged = mergeTicketEdits(toForm(ticket), toForm(response.Data), saved!, form);
+    setTicket(response.Data);
+    setSaved(merged.saved);
+    setForm(merged.form);
+    setConflict(merged);
+    if (merged.isDescriptionNew) setEditorKey(key => key + 1);
+    setActivityKey(key => key + 1);
+    window.scrollTo({ top: 0 });
+  };
+
   const save = async () => {
     setIsSaving(true);
     // Send the stored description if only the editor's tidying differs, so it isn't recorded as an edit.
     const Description = form.Description === saved?.Description ? ticket.Description : form.Description;
     const response = await updateFeedbackAsync({ ...form, Description });
     setIsSaving(false);
+    if (!response.Success && response.Data?.IsConflict) return takeLatest();
     handleApiResponse(response, showToast, 'Feedback updated successfully', reload);
   };
 
   const changeStatus = async (newStatus: TicketStatus, message: string) => {
-    const response = await updateStatusAsync({ FeedbackId: feedbackId, NewStatus: newStatus });
+    const response = await updateStatusAsync({ FeedbackId: feedbackId, NewStatus: newStatus, OldStatus: ticket.Status });
+    if (!response.Success && response.Data?.IsConflict) reload();
     handleApiResponse(response, showToast, message, reload);
   };
 
@@ -131,13 +152,22 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
             <DueDateLabel dueDate={ticket.DueDate} isOverdue={ticket.IsOverdue} />
           </div>
         </div>
-        {canEdit && (
-          <div className="d-flex align-items-center gap-2">
-            {hasChanges && <button type="button" className="btn btn-outline-secondary" onClick={() => setForm(saved)}>Discard</button>}
-            <button type="button" className="btn btn-primary" onClick={save} disabled={!hasChanges || isSaving}>{isSaving ? 'Saving...' : 'Save Changes'}</button>
-          </div>
-        )}
+        <div className="d-flex align-items-center gap-2">
+          {hasChanges && <button type="button" className="btn btn-outline-secondary" onClick={() => { setForm(saved); setConflict(undefined); }}>Discard</button>}
+          {canEdit && <button type="button" className="btn btn-primary" onClick={save} disabled={!hasChanges || isSaving}>{isSaving ? 'Saving...' : 'Save Changes'}</button>}
+        </div>
       </div>
+
+      {conflict && (
+        <div className="alert alert-warning" role="alert">
+          <strong>Someone else changed this ticket while you were editing.</strong>{' '}
+          {conflict.changedByOthers && <>They changed: {conflict.changedByOthers}. </>}
+          {canEdit
+            ? <>You are now seeing the latest version, with your unsaved changes kept. Check it, then save again.</>
+            : <>Your changes were not saved, because work on the ticket has started. Copy what you need into a comment, then discard them.</>}
+          {conflict.changedByBoth && <div>You both changed: {conflict.changedByBoth}. Your version is shown.</div>}
+        </div>
+      )}
 
       {!isAdmin && ticket.Status === TicketStatus.Resolved && (
         <div className="alert alert-success d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -161,7 +191,7 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
                 <input type="text" className="form-control" id="title" name="Title" value={form.Title} onChange={e => change({ Title: e.target.value })} disabled={!canEdit} required />
               </div>
               <label className="form-label">Description</label>
-              <RichTextEditor key={String(canEdit)} value={form.Description} onChange={changeDescription} disabled={!canEdit} height={canEdit ? 300 : 220} />
+              <RichTextEditor key={`${canEdit}-${editorKey}`} value={form.Description} onChange={changeDescription} disabled={!canEdit} height={canEdit ? 300 : 220} />
             </div>
           </section>
 

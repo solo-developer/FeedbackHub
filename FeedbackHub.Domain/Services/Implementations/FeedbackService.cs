@@ -182,6 +182,7 @@ namespace FeedbackHub.Domain.Services.Implementations
                 Priority = a.Priority,
                 Status = a.Status,
                 Description = a.Description,
+                Version = a.Version,
                 AssignedToId = forAdmin ? a.AssignedToId : null,
                 AssignedTo = forAdmin && a.AssignedTo != null ? a.AssignedTo.FullName : null,
                 DueDate = forAdmin ? a.DueDate : null
@@ -227,6 +228,7 @@ namespace FeedbackHub.Domain.Services.Implementations
             var model = dto.Model;
             var viewer = await _ticketAccessService.EnsureCanAccessAsync(dto.LoggedInUserId, model.Id);
             var entity = await _repo.GetByIdAsync(model.Id) ?? throw new ItemNotFoundException("Feedback not found.");
+            entity.EnsureUnchangedSince(model.Version);
 
             var oldStatus = entity.Status;
             var oldAssigneeId = entity.AssignedToId;
@@ -242,7 +244,7 @@ namespace FeedbackHub.Domain.Services.Implementations
                     entity.UpdateByClient(dto.LoggedInUserId, model.FeedbackTypeId, model.Priority, model.Title, model.Description, model.Status);
                 }
 
-                await _repo.UpdateAsync(entity, entity.Id);
+                await SaveChangesAsync(entity);
 
                 tx.Complete();
             }
@@ -250,6 +252,19 @@ namespace FeedbackHub.Domain.Services.Implementations
             if (entity.AssignedToId != oldAssigneeId)
                 await _ticketNotificationService.AssignedAsync(entity.Id, dto.LoggedInUserId);
             await _ticketNotificationService.StatusChangedAsync(entity.Id, dto.LoggedInUserId, oldStatus);
+        }
+
+        private async Task SaveChangesAsync(Feedback ticket)
+        {
+            try
+            {
+                await _repo.UpdateAsync(ticket, ticket.Id);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                // Changed by someone else after it was read above.
+                throw new ConflictException();
+            }
         }
 
         private async Task<UserDetail?> GetAssigneeAsync(Feedback ticket, int? assignedToId)
@@ -500,12 +515,14 @@ namespace FeedbackHub.Domain.Services.Implementations
             var entity = await _repo.GetByIdAsync(dto.Model.FeedbackId) ?? throw new ItemNotFoundException("Feedback not found.");
 
             var oldStatus = entity.Status;
+            if (dto.Model.OldStatus.HasValue && dto.Model.OldStatus != oldStatus)
+                throw new ConflictException("Someone else already changed the status of this ticket. Reload to see the latest version.");
             using (TransactionScope tx = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
             {
                 if (viewer.IsAdmin) entity.UpdateStatus(dto.LoggedInUserId, dto.Model.NewStatus);
                 else entity.UpdateStatusByClient(dto.LoggedInUserId, dto.Model.NewStatus);
 
-                await _repo.UpdateAsync(entity, entity.Id);
+                await SaveChangesAsync(entity);
 
                 tx.Complete();
             }

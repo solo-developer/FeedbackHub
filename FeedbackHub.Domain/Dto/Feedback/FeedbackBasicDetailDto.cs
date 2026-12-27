@@ -29,6 +29,7 @@ namespace FeedbackHub.Domain.Dto.Feedback
         public required int FeedbackTypeId { get; set; }
 
         public required string Description { get; set; }
+        public int Version { get; set; }
     }
 
     public class BoardFeedbackDetailDto

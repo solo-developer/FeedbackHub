@@ -6,5 +6,8 @@ namespace FeedbackHub.Domain.Dto.Feedback
     {
         public int FeedbackId { get; set; }
         public TicketStatus NewStatus { get; set; }
+
+        /// <summary>The status the user was looking at. The change is refused if it is no longer the current one.</summary>
+        public TicketStatus? OldStatus { get; set; }
     }
 }

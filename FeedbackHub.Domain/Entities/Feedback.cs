@@ -85,7 +85,7 @@ namespace FeedbackHub.Domain.Entities
             this.AssignedTo = assignedTo;
             this.AssignedToId = assignedTo?.Id;
             this.DueDate = dueDate;
-            this.ModifiedDate = DateTime.Now;
+            MarkChanged();
         }
 
         public void UpdateStatus(int userId, TicketStatus status)
@@ -98,7 +98,19 @@ namespace FeedbackHub.Domain.Entities
                 this.Revisions.Add(revision);
             }
             this.Status = status;
+            MarkChanged();
+        }
+
+        private void MarkChanged()
+        {
             this.ModifiedDate = DateTime.Now;
+            this.Version++;
+        }
+
+        /// <summary>Call before changing a ticket with what the user was looking at, so newer changes are not undone.</summary>
+        public void EnsureUnchangedSince(int version)
+        {
+            if (version != this.Version) throw new ConflictException();
         }
 
         public int UserId { get; private set; }
@@ -117,6 +129,9 @@ namespace FeedbackHub.Domain.Entities
         public DateOnly? DueDate { get; private set; }
 
         public DateTime ModifiedDate { get; private set; }
+
+        /// <summary>Goes up with every change to the fields above. Comments, files and links do not count.</summary>
+        public int Version { get; private set; } = 1;
         public virtual UserDetail User { get; set; }
         public virtual UserDetail? AssignedTo { get; private set; }
         public virtual FeedbackType FeedbackType { get; set; }

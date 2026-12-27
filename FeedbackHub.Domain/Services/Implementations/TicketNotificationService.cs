@@ -2,6 +2,7 @@ using FeedbackHub.Domain.Dto;
 using FeedbackHub.Domain.Dto.Feedback;
 using FeedbackHub.Domain.Entities;
 using FeedbackHub.Domain.Enums;
+using FeedbackHub.Domain.Extensions;
 using FeedbackHub.Domain.Helpers;
 using FeedbackHub.Domain.Repositories.Interface;
 using FeedbackHub.Domain.Services.Interface;
@@ -17,23 +18,25 @@ namespace FeedbackHub.Domain.Services.Implementations
         private readonly IBaseRepository<UserDetail> _userRepo;
         private readonly ITicketAccessService _ticketAccessService;
         private readonly IUserNotificationService _userNotificationService;
+        private readonly INotificationService _notificationService;
         private readonly IEmailContentComposer _emailContentComposer;
         private readonly IEmailSenderService _emailSenderService;
         private readonly ILogger<TicketNotificationService> _logger;
 
-        public TicketNotificationService(IBaseRepository<Feedback> feedbackRepo, IBaseRepository<UserDetail> userRepo, ITicketAccessService ticketAccessService, IUserNotificationService userNotificationService, IEmailContentComposer emailContentComposer, IEmailSenderService emailSenderService, ILogger<TicketNotificationService> logger)
+        public TicketNotificationService(IBaseRepository<Feedback> feedbackRepo, IBaseRepository<UserDetail> userRepo, ITicketAccessService ticketAccessService, IUserNotificationService userNotificationService, INotificationService notificationService, IEmailContentComposer emailContentComposer, IEmailSenderService emailSenderService, ILogger<TicketNotificationService> logger)
         {
             _feedbackRepo = feedbackRepo;
             _userRepo = userRepo;
             _ticketAccessService = ticketAccessService;
             _userNotificationService = userNotificationService;
+            _notificationService = notificationService;
             _emailContentComposer = emailContentComposer;
             _emailSenderService = emailSenderService;
             _logger = logger;
         }
 
         public Task TicketRaisedAsync(int feedbackId) => RunAsync(feedbackId, async ticket =>
-            await AlertClientActivityAsync(ticket, "New ticket raised", $"{ticket.RaisedBy} raised a {ticket.Type} with {ticket.Priority} priority."));
+            await AlertClientActivityAsync(ticket, $"{ticket.RaisedBy} raised a new ticket", "New ticket raised", $"{ticket.RaisedBy} raised a {ticket.Type} with {ticket.Priority} priority."));
 
         public Task CommentAddedAsync(int feedbackId, int authorId, string comment, bool isInternal) => RunAsync(feedbackId, async ticket =>
         {
@@ -42,14 +45,15 @@ namespace FeedbackHub.Domain.Services.Implementations
 
             if (isInternal)
             {
-                await AlertAssigneeAsync(ticket, authorId, "Internal note added", content);
+                await AlertAssigneeAsync(ticket, authorId, $"{author.FullName} added an internal note", "Internal note added", content);
                 return;
             }
 
             if (author.IsClientUser)
-                await AlertClientActivityAsync(ticket, "New comment from the client", content);
+                await AlertClientActivityAsync(ticket, $"{author.FullName} commented", "New comment from the client", content);
 
             if (authorId == ticket.RaisedById) return;
+            await _notificationService.AddAsync(ticket.Id, new[] { ticket.RaisedById }, $"{author.FullName} commented");
             var settings = await _userNotificationService.GetSetting(ticket.RaisedById, ticket.ApplicationId);
             if (!settings.NotifyOnCommentMade || !settings.FeedbackTypeIds.Contains(ticket.TypeId)) return;
 
@@ -62,9 +66,10 @@ namespace FeedbackHub.Domain.Services.Implementations
 
             var changedBy = await _userRepo.GetByIdAsync(changedById);
             if (changedBy.IsClientUser && ticket.Status == TicketStatus.Open)
-                await AlertClientActivityAsync(ticket, "Ticket reopened", $"{changedBy.FullName} reopened this ticket. It was {oldStatus}.");
+                await AlertClientActivityAsync(ticket, $"{changedBy.FullName} reopened this ticket", "Ticket reopened", $"{changedBy.FullName} reopened this ticket. It was {oldStatus}.");
 
             if (changedById == ticket.RaisedById) return;
+            await _notificationService.AddAsync(ticket.Id, new[] { ticket.RaisedById }, $"{changedBy.FullName} changed the status from {oldStatus.GetDisplayName()} to {ticket.Status.GetDisplayName()}");
             var settings = await _userNotificationService.GetSetting(ticket.RaisedById, ticket.ApplicationId);
             if (!settings.NotifyOnStatusChange || !settings.FeedbackTypeIds.Contains(ticket.TypeId)) return;
             if (!settings.TriggerStates.Contains(NotificationTriggerStateLevel.AllChanges) && !settings.TriggerStates.Contains((NotificationTriggerStateLevel)(int)ticket.Status)) return;
@@ -79,24 +84,28 @@ namespace FeedbackHub.Domain.Services.Implementations
         public Task AssignedAsync(int feedbackId, int assignedById) => RunAsync(feedbackId, async ticket =>
         {
             var assignedBy = await _userRepo.GetByIdAsync(assignedById);
-            await AlertAssigneeAsync(ticket, assignedById, "Ticket assigned to you", $"{assignedBy.FullName} assigned this ticket to you.");
+            await AlertAssigneeAsync(ticket, assignedById, $"{assignedBy.FullName} assigned this ticket to you", "Ticket assigned to you", $"{assignedBy.FullName} assigned this ticket to you.");
         });
 
-        private async Task AlertClientActivityAsync(TicketInfo ticket, string headline, string content)
+        private async Task AlertClientActivityAsync(TicketInfo ticket, string message, string headline, string content)
         {
             var admins = await _ticketAccessService.GetActiveAdminsAsync();
-            await AlertTeamAsync(ticket, headline, content, TicketRecipients.ForClientActivity(ticket.ClientId, ticket.ApplicationId, ticket.AssignedToId, admins));
+            await AlertTeamAsync(ticket, message, headline, content, TicketRecipients.ForClientActivity(ticket.ClientId, ticket.ApplicationId, ticket.AssignedToId, admins));
         }
 
-        private async Task AlertAssigneeAsync(TicketInfo ticket, int actingUserId, string headline, string content)
+        private async Task AlertAssigneeAsync(TicketInfo ticket, int actingUserId, string message, string headline, string content)
         {
             var admins = await _ticketAccessService.GetActiveAdminsAsync();
-            await AlertTeamAsync(ticket, headline, content, TicketRecipients.ForAssignee(ticket.ClientId, ticket.ApplicationId, ticket.AssignedToId, actingUserId, admins));
+            await AlertTeamAsync(ticket, message, headline, content, TicketRecipients.ForAssignee(ticket.ClientId, ticket.ApplicationId, ticket.AssignedToId, actingUserId, admins));
         }
 
-        private async Task AlertTeamAsync(TicketInfo ticket, string headline, string content, List<int> userIds)
+        /// <param name="message">Shown in the application.</param>
+        /// <param name="headline">With <paramref name="content"/>, what the email says.</param>
+        private async Task AlertTeamAsync(TicketInfo ticket, string message, string headline, string content, List<int> userIds)
         {
             if (userIds.Count == 0) return;
+            await _notificationService.AddAsync(ticket.Id, userIds, message);
+
             var recipients = await _userRepo.GetQueryableWithNoTracking().Where(a => userIds.Contains(a.Id))
                 .Select(a => new { a.FullName, a.ApplicationUser.Email }).ToListAsync();
 
@@ -165,7 +174,7 @@ namespace FeedbackHub.Domain.Services.Implementations
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to prepare emails for feedback {FeedbackId}", feedbackId);
+                _logger.LogError(ex, "Failed to notify people about feedback {FeedbackId}", feedbackId);
             }
         }
 

@@ -3,8 +3,8 @@ using FeedbackHub.Domain.Enums;
 namespace FeedbackHub.Domain.Services.Interface
 {
     /// <summary>
-    /// Emails people about ticket events. Call after the change is saved: problems are logged and never thrown,
-    /// so a mail failure cannot make a saved ticket look like it failed.
+    /// Tells people about ticket events, by email and inside the application. Call after the change is saved: problems are logged and never thrown,
+    /// so a failure here cannot make a saved ticket look like it failed.
     /// </summary>
     public interface ITicketNotificationService
     {

@@ -29,6 +29,7 @@ namespace FeedbackHub.Infrastructure.Context
             builder.ApplyConfiguration(new FeedbackRevisionConfiguration());
             builder.ApplyConfiguration(new FeedbacksLinkConfiguration());
             builder.ApplyConfiguration(new FeedbackTypeConfiguration());
+            builder.ApplyConfiguration(new NotificationConfiguration());
             builder.ApplyConfiguration(new RegistrationRequestConfiguration());
             builder.ApplyConfiguration(new SettingConfiguration());
             builder.ApplyConfiguration(new TemplateConfiguration());
@@ -50,6 +51,7 @@ namespace FeedbackHub.Infrastructure.Context
         public DbSet<FeedbackRevision> FeedbackRevisions { get; set; }
         public DbSet<FeedbacksLink> FeedbackLinks { get; set; }
         public DbSet<FeedbackType> FeedbackTypes { get; set; }
+        public DbSet<Notification> Notifications { get; set; }
         public DbSet<RegistrationRequest> RegistrationRequests { get; set; }
         public DbSet<Setting> Settings { get; set; }
         public DbSet<Template> Templates { get; set; }

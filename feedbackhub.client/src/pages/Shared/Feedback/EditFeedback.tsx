@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import AdminLayout from '../../Admin/AdminLayout';
 import ConsumerLayout from '../../Consumer/ConsumerLayout';
 import { useAuth } from '../../../contexts/AuthContext';
@@ -13,6 +13,7 @@ import { mergeTicketEdits } from '../../../utils/mergeTicketEdits';
 import { useUnsavedWarning } from '../../../utils/useUnsavedWarning';
 import { getAssigneeOptionsAsync, getFeedbackByIdAsync, updateFeedbackAsync, updateStatusAsync } from '../../../services/FeedbackService';
 import { getAllFeedbackTypesAsync } from '../../../services/FeedbackTypeService';
+import { markNotificationsReadAsync } from '../../../services/NotificationService';
 import { FeedbackUpdateDto } from '../../../types/feedback/FeedbackUpdateDto';
 import { FeedbackDto } from '../../../types/feedback/FeedbackBasicDetailDto';
 import { FeedbackTypeDto } from '../../../types/feedbacktype/FeedbackTypeDto';
@@ -43,6 +44,8 @@ const toForm = (ticket: FeedbackDto): FeedbackUpdateDto => ({
 
 const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedbackId, isAdmin }) => {
   const navigate = useNavigate();
+  // Changes when a notification of this same ticket is opened, which loads what is new.
+  const { key: visit } = useLocation();
   const { showToast } = useToast();
 
   const [ticket, setTicket] = useState<FeedbackDto>();
@@ -76,10 +79,16 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
 
   useEffect(() => {
     getAllFeedbackTypesAsync().then(response => handleApiResponse(response, showToast, undefined, () => setFeedbackTypes(response.Data)));
+  }, []);
+
+  useEffect(() => {
+    if (hasChanges) return; // Saving will point out anything newer.
     loadTicket().then(isFound => {
-      if (isFound && isAdmin) getAssigneeOptionsAsync(feedbackId).then(response => handleApiResponse(response, showToast, undefined, () => setAssigneeOptions(response.Data)));
+      if (!isFound) return;
+      markNotificationsReadAsync(feedbackId);
+      if (isAdmin) getAssigneeOptionsAsync(feedbackId).then(response => handleApiResponse(response, showToast, undefined, () => setAssigneeOptions(response.Data)));
     });
-  }, [feedbackId]);
+  }, [feedbackId, visit]);
 
   if (isMissing) return (
     <div className="fh-empty">
@@ -205,7 +214,7 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
                 ))}
               </ul>
               {/* Kept in place while hidden, so a half-written comment is not lost. */}
-              <div hidden={activeTab !== 'activity'}><TicketActivity reloadKey={activityKey} feedbackId={feedbackId} canAddInternalNote={isAdmin} feedbackTypes={feedbackTypes} /></div>
+              <div hidden={activeTab !== 'activity'}><TicketActivity reloadKey={`${activityKey}-${visit}`} feedbackId={feedbackId} canAddInternalNote={isAdmin} feedbackTypes={feedbackTypes} /></div>
               {activeTab === 'attachments' && <AttachmentSection feedbackId={feedbackId} onChanged={() => setActivityKey(key => key + 1)} />}
               {activeTab === 'links' && <LinkedFeedbacksSection feedbackId={feedbackId} onChanged={() => setActivityKey(key => key + 1)} />}
             </div>

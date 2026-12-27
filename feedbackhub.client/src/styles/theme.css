@@ -176,6 +176,17 @@ hr { border-color: var(--fh-line-strong); opacity: 1; }
 .fh-topbar .dropdown-toggle { display: flex; align-items: center; gap: 0.5rem; color: var(--fh-ink); font-weight: 550; }
 .fh-topbar .nav-item { list-style: none; }
 @media (min-width: 768px) { .fh-topbar .btn.ms-auto ~ .nav-item { margin-left: 0 !important; } }
+.fh-bell { position: relative; display: grid !important; place-items: center; width: 2.4rem; height: 2.4rem; border: 0; border-radius: 50%; background: none; font-size: 1.1rem; }
+.fh-bell:hover, .fh-bell[aria-expanded='true'] { background: var(--fh-ground); }
+.fh-bell::after { display: none !important; }
+.fh-bell-count { position: absolute; top: 0; right: -0.1rem; min-width: 1.15rem; padding: 0 0.3rem; border-radius: 1rem; background: #b8372f; color: #fff; font-size: 0.6875rem; font-weight: 700; line-height: 1.15rem; }
+.fh-notifications { width: min(23rem, calc(100vw - 1.5rem)); max-height: min(32rem, 75vh); overflow-y: auto; padding: 0; }
+.fh-notifications .head { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 1rem; background: var(--fh-surface); border-bottom: 1px solid var(--fh-line); }
+.fh-notifications .dropdown-item { display: grid; gap: 0.1rem; padding: 0.65rem 1rem; white-space: normal; overflow-wrap: anywhere; border-bottom: 1px solid var(--fh-line); }
+.fh-notifications .dropdown-item:last-child { border-bottom: 0; }
+.fh-notifications .unread { background: var(--fh-blue-soft); }
+.fh-notifications .unread .message { font-weight: 650; }
+.fh-notifications .ticket { color: var(--fh-muted); font-size: 0.875rem; }
 .fh-menu-button { display: none; }
 .fh-content { padding: 1.75rem; max-width: 100rem; }
 .fh-backdrop { position: fixed; inset: 0; z-index: 1035; background: rgba(10, 34, 57, 0.5); border: 0; }

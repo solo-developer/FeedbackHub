@@ -469,6 +469,40 @@ namespace FeedbackHub.Infrastructure.Migrations
                     b.ToTable("FeedbackLinks");
                 });
 
+            modelBuilder.Entity("FeedbackHub.Domain.Entities.Notification", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("FeedbackId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(1200)
+                        .HasColumnType("nvarchar(1200)");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FeedbackId");
+
+                    b.HasIndex("UserId", "ReadAt");
+
+                    b.ToTable("Notifications");
+                });
+
             modelBuilder.Entity("FeedbackHub.Domain.Entities.RegistrationRequest", b =>
                 {
                     b.Property<int>("Id")
@@ -976,6 +1010,25 @@ namespace FeedbackHub.Infrastructure.Migrations
                     b.Navigation("TargetFeedback");
 
                     b.Navigation("UserDetail");
+                });
+
+            modelBuilder.Entity("FeedbackHub.Domain.Entities.Notification", b =>
+                {
+                    b.HasOne("FeedbackHub.Domain.Entities.Feedback", "Feedback")
+                        .WithMany()
+                        .HasForeignKey("FeedbackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("FeedbackHub.Domain.Entities.UserDetail", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Feedback");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("FeedbackHub.Domain.Entities.RegistrationRequest", b =>

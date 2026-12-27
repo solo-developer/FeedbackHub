@@ -15,7 +15,7 @@ interface TicketActivityProps {
   canAddInternalNote: boolean;
   feedbackTypes: FeedbackTypeDto[];
   /** Changing this reloads the timeline. */
-  reloadKey: number;
+  reloadKey: string;
 }
 
 type Entry = { at: string; by: string; comment?: FeedbackCommentDto; revision?: FeedbackRevisionDto };

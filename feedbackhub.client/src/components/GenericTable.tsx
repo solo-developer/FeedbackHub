@@ -41,6 +41,7 @@ interface GenericTableProps<T> {
   serverPaginationProps?: ServerPaginationProps;
   exportProps? : ExportToExcelProps;
   enableExporting?: boolean,
+  /** Shown in the row above the table, before the export button. */
   renderFilters?: () => React.ReactNode;
   onSortChange?: (sortedColumn: { id: string; desc: boolean }) => void;
 
@@ -271,14 +272,13 @@ const GenericTable = forwardRef(<T extends object>(
 
   return (
     <div>
-      {renderFilters && <div className="mb-3">{renderFilters()}</div>}
-      {(canExport || canSearch) && (
-        <div className="mb-2 d-flex justify-content-end gap-2">
+      {(renderFilters || canExport || canSearch) && (
+        <div className="fh-table-tools">
+          {renderFilters?.()}
           {canSearch && (
             <input
               type="search"
-              className="form-control form-control-sm me-auto"
-              style={{ maxWidth: '18rem' }}
+              className="form-control"
               aria-label="Search"
               placeholder="Search..."
               value={globalFilter ?? ''}
@@ -286,7 +286,7 @@ const GenericTable = forwardRef(<T extends object>(
             />
           )}
           {canExport && (
-            <button type="button" className="btn btn-outline-secondary btn-sm" onClick={handleExport}>Export to Excel</button>
+            <button type="button" className="btn btn-outline-secondary fh-export" onClick={handleExport}>Export to Excel</button>
           )}
         </div>
       )}

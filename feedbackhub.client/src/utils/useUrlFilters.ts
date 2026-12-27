@@ -17,7 +17,8 @@ export const useUrlFilters = () => {
     }, { replace: true });
 
   const clear = () => setParams({}, { replace: true });
-  const hasFilters = [...params.keys()].some(key => key !== 'page' && key !== 'size');
 
-  return { text, number, update, clear, hasFilters, page: number('page') ?? 1, pageSize: number('size') ?? 10, key: params.toString() };
+  return { text, number, update, clear, page: number('page') ?? 1, pageSize: number('size') ?? 10, key: params.toString() };
 };
+
+export type UrlFilters = ReturnType<typeof useUrlFilters>;

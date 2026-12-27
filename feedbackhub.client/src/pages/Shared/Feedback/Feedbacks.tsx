@@ -6,7 +6,7 @@ import { getAllFeedbackTypesAsync } from '../../../services/FeedbackTypeService'
 import { getAsync } from '../../../services/FeedbackService';
 import PagePanel from '../../../components/PagePanel';
 import GenericTable from '../../../components/GenericTable';
-import { FilterBar, FilterDate, FilterSearch, FilterSelect } from '../../../components/FilterControls';
+import ListFilters, { FilterField } from '../../../components/ListFilters';
 import { PriorityBadge, StatusBadge } from '../../../components/TicketBadges';
 import { FeedbackFilterDto } from '../../../types/feedback/FeedbackFilterDto';
 import { FeedbackTypeDto } from '../../../types/feedbacktype/FeedbackTypeDto';
@@ -103,18 +103,17 @@ const FeedbacksPage: React.FC = () => {
     },
   ], []);
 
+  const fields: FilterField[] = [
+    { key: 'type', label: 'Type', type: 'select', options: feedbackTypes.map(t => ({ value: t.Id, label: t.Type })) },
+    { key: 'priority', label: 'Priority', type: 'select', options: EnumToDropdownOptions(TicketPriority) },
+    { key: 'from', label: 'Raised from', type: 'date' },
+    { key: 'to', label: 'Raised to', type: 'date' },
+  ];
+
   return (
     <PagePanel title={`${TicketStatusLabels[status]} Feedback`}>
-      <FilterBar>
-        <FilterSearch value={filters.text('q')} onChange={q => filters.update({ q })} />
-        <FilterSelect label="Type" value={filters.text('type')} onChange={type => filters.update({ type })} options={feedbackTypes.map(t => ({ value: t.Id, label: t.Type }))} />
-        <FilterSelect label="Priority" value={filters.text('priority')} onChange={priority => filters.update({ priority })} options={EnumToDropdownOptions(TicketPriority)} />
-        <FilterDate label="Raised From" value={filters.text('from')} onChange={from => filters.update({ from })} />
-        <FilterDate label="Raised To" value={filters.text('to')} onChange={to => filters.update({ to })} />
-        <button type="button" className="btn btn-outline-secondary" onClick={filters.clear} disabled={!filters.hasFilters}>Clear filters</button>
-      </FilterBar>
-
       <GenericTable
+        renderFilters={() => <ListFilters filters={filters} fields={fields} />}
         columns={columns as any}
         data={data}
         isLoading={isLoading}

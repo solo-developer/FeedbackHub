@@ -4,12 +4,11 @@ import { filterLabels, FilterOption } from '../../types/feedback/DateFilterRange
 import { FeedbackSummaryDto } from '../../types/feedback/FeedbackSummary';
 import { TICKET_STATUS_ORDER, TicketStatus, TicketStatusLabels } from '../../types/feedback/TicketStatus';
 import { getSummaryAsync } from '../../services/FeedbackService';
-import { useToast } from '../../contexts/ToastContext';
 import TrendChart from '../../components/TrendChart';
 import InlineLoader from '../../components/InlineLoader';
 
 interface DashboardSummaryProps {
-  /** Address of the ticket list for a status, without the dates. */
+  /** Address of the ticket list for a status. */
   statusLink: (status: TicketStatus) => string;
   /** Address of the ticket list for a feedback type, if there is one list for all statuses. */
   typeLink?: (typeId: number) => string;
@@ -25,18 +24,20 @@ const tickets = (count: number) => `${count} ${count === 1 ? 'ticket' : 'tickets
 const DashboardSummary: React.FC<DashboardSummaryProps> = ({ statusLink, typeLink, reloadKey, ready = true }) => {
   const [range, setRange] = useState<FilterOption>('last30');
   const [summary, setSummary] = useState<FeedbackSummaryDto>();
-  const { showToast } = useToast();
+  const [hasFailed, setHasFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!ready) return;
     let isCurrent = true;
+    setHasFailed(false);
     getSummaryAsync(range).then(response => {
       if (!isCurrent) return;
       if (response.Success) setSummary(response.Data);
-      else showToast(response.Message, response.ResponseType);
+      else setHasFailed(true);
     });
     return () => { isCurrent = false; };
-  }, [range, reloadKey, ready]);
+  }, [range, reloadKey, ready, attempt]);
 
   const withDates = (address: string) => `${address}${address.includes('?') ? '&' : '?'}from=${summary?.FromDate}&to=${summary?.ToDate}`;
   const count = (status: TicketStatus) => summary?.Statuses.find(s => s.Status === status)?.Count ?? 0;
@@ -44,14 +45,14 @@ const DashboardSummary: React.FC<DashboardSummaryProps> = ({ statusLink, typeLin
 
   return (
     <>
-      <div className="fh-page-head">
-        <h1>Dashboard</h1>
-        <select className="form-select w-auto" aria-label="Period" value={range} onChange={e => setRange(e.target.value as FilterOption)}>
-          {Object.entries(filterLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </select>
-      </div>
+      <div className="fh-page-head"><h1>Dashboard</h1></div>
 
-      {!summary ? <InlineLoader /> : (
+      {hasFailed ? (
+        <div className="card"><div className="fh-empty">
+          <p>The dashboard couldn't be loaded.</p>
+          <button type="button" className="btn btn-primary" onClick={() => setAttempt(attempt + 1)}>Try again</button>
+        </div></div>
+      ) : !summary ? <InlineLoader /> : (
         <div className="d-grid gap-3">
           {summary.UnassignedCount != null && summary.OverdueCount != null && (
             <div className="fh-attention">
@@ -62,13 +63,19 @@ const DashboardSummary: React.FC<DashboardSummaryProps> = ({ statusLink, typeLin
 
           <div className="fh-tiles">
             {TICKET_STATUS_ORDER.map(status => (
-              <Link key={status} to={withDates(statusLink(status))} className="fh-tile">
+              <Link key={status} to={statusLink(status)} className="fh-tile">
                 <span><i className={`fh-dot fh-dot-${status}`} />{TicketStatusLabels[status]}</span>
                 <strong>{count(status)}</strong>
               </Link>
             ))}
           </div>
 
+          <div className="fh-period">
+            <h2>Activity</h2>
+            <select className="form-select w-auto" aria-label="Period" value={range} onChange={e => setRange(e.target.value as FilterOption)}>
+              {Object.entries(filterLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
+          </div>
           <div className="fh-charts">
             <section className="card"><div className="card-body"><TrendChart trend={summary.Trend} /></div></section>
             <section className="card">

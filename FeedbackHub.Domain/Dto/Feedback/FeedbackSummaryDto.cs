@@ -5,8 +5,10 @@ namespace FeedbackHub.Domain.Dto.Feedback
         public DateOnly FromDate { get; set; }
         public DateOnly ToDate { get; set; }
 
-        /// <summary>Tickets raised in the period, by their current status.</summary>
+        /// <summary>All tickets by their current status, whenever they were raised.</summary>
         public List<FeedbackCountResponseDto> Statuses { get; set; } = new();
+
+        /// <summary>Tickets raised in the period.</summary>
         public List<FeedbackTypeCountDto> Types { get; set; } = new();
         public List<FeedbackTrendDto> Trend { get; set; } = new();
 

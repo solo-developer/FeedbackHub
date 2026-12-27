@@ -5,7 +5,7 @@ import { FeedbackBasicDetailDto } from '../../types/feedback/FeedbackBasicDetail
 import PagePanel from '../../components/PagePanel';
 import GenericTable from '../../components/GenericTable';
 import Avatar from '../../components/Avatar';
-import { FilterBar, FilterDate, FilterSearch, FilterSelect } from '../../components/FilterControls';
+import ListFilters, { FilterField } from '../../components/ListFilters';
 import { DueDateLabel, PriorityBadge, StatusBadge } from '../../components/TicketBadges';
 import { getAssigneeOptionsAsync, getForAdminAsync } from '../../services/FeedbackService';
 import { fetchApplications } from '../../services/ApplicationService';
@@ -130,31 +130,23 @@ const AdminFeedbackListPage: React.FC<{ assignedToMe?: boolean }> = ({ assignedT
     },
   ], []);
 
-  const select = (label: string, key: string, choices: { value: string | number; label: string }[]) => (
-    <FilterSelect label={label} value={filters.text(key)} onChange={value => filters.update({ [key]: value })} options={choices} />
-  );
+  const fields: FilterField[] = [
+    { key: 'status', label: 'Status', type: 'select', options: STATUS_OPTIONS },
+    { key: 'priority', label: 'Priority', type: 'select', options: PRIORITY_OPTIONS },
+    ...(assignedToMe ? [] : [{ key: 'assignee', label: 'Assignee', type: 'select' as const, options: [{ value: 'none', label: 'Unassigned' }, ...options.assignees] }]),
+    { key: 'type', label: 'Type', type: 'select', options: options.types },
+    { key: 'client', label: 'Client', type: 'select', options: options.clients },
+    { key: 'application', label: 'Application', type: 'select', options: options.applications },
+    { key: 'raisedBy', label: 'Raised by', type: 'select', options: options.users },
+    { key: 'from', label: 'Raised from', type: 'date' },
+    { key: 'to', label: 'Raised to', type: 'date' },
+    { key: 'overdue', label: 'Overdue only', type: 'toggle' },
+  ];
 
   return (
     <PagePanel title={assignedToMe ? 'My Tickets' : 'All Feedback'}>
-      <FilterBar>
-        <FilterSearch value={filters.text('q')} onChange={q => filters.update({ q })} />
-        {select('Status', 'status', STATUS_OPTIONS)}
-        {select('Priority', 'priority', PRIORITY_OPTIONS)}
-        {!assignedToMe && select('Assignee', 'assignee', [{ value: 'none', label: 'Unassigned' }, ...options.assignees])}
-        {select('Type', 'type', options.types)}
-        {select('Client', 'client', options.clients)}
-        {select('Application', 'application', options.applications)}
-        {select('Raised By', 'raisedBy', options.users)}
-        <FilterDate label="Raised From" value={filters.text('from')} onChange={from => filters.update({ from })} />
-        <FilterDate label="Raised To" value={filters.text('to')} onChange={to => filters.update({ to })} />
-        <div className="form-check mb-2">
-          <input className="form-check-input" type="checkbox" id="overdue-only" checked={filters.text('overdue') === '1'} onChange={e => filters.update({ overdue: e.target.checked ? '1' : undefined })} />
-          <label className="form-check-label" htmlFor="overdue-only">Overdue only</label>
-        </div>
-        <button type="button" className="btn btn-outline-secondary" onClick={filters.clear} disabled={!filters.hasFilters}>Clear filters</button>
-      </FilterBar>
-
       <GenericTable
+        renderFilters={() => <ListFilters filters={filters} fields={fields} />}
         columns={columns as any}
         data={data}
         isLoading={isLoading}

@@ -354,7 +354,7 @@ namespace FeedbackHub.Domain.Services.Implementations
             var from = dto.Model.FromDate.ToDateTime(TimeOnly.MinValue);
             var until = dto.Model.ToDate.AddDays(1).ToDateTime(TimeOnly.MinValue);
             var raised = await visible.Where(a => a.CreatedDate >= from && a.CreatedDate < until)
-                .Select(a => new { a.Status, a.FeedbackTypeId, a.FeedbackType.Type, a.CreatedDate }).ToListAsync();
+                .Select(a => new { a.FeedbackTypeId, a.FeedbackType.Type, a.CreatedDate }).ToListAsync();
 
             // Revisions are stored in UTC, tickets in server time.
             var fromUtc = from.ToUniversalTime();
@@ -372,7 +372,7 @@ namespace FeedbackHub.Domain.Services.Implementations
             {
                 FromDate = dto.Model.FromDate,
                 ToDate = dto.Model.ToDate,
-                Statuses = raised.GroupBy(a => a.Status).Select(a => new FeedbackCountResponseDto { Status = a.Key, Count = a.Count() }).ToList(),
+                Statuses = await visible.GroupBy(a => a.Status).Select(a => new FeedbackCountResponseDto { Status = a.Key, Count = a.Count() }).ToListAsync(),
                 Types = raised.GroupBy(a => new { a.FeedbackTypeId, a.Type })
                     .Select(a => new FeedbackTypeCountDto { FeedbackTypeId = a.Key.FeedbackTypeId, Type = a.Key.Type, Count = a.Count() })
                     .OrderByDescending(a => a.Count).ThenBy(a => a.Type).ToList(),

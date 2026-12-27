@@ -25,8 +25,8 @@ namespace FeedbackHub.Server.Endpoints.Feedback
             return ApiHandler.HandleAsync(async () =>
             {
                 await _feedbackService.AddAttachmentsAsync(request.ToGenericDto(_userContext));
-                return "Comment saved successfully";
-            }, "Failed to save feedback comment"); 
+                return "Attachments saved successfully";
+            }, "Failed to save attachments"); 
         }
 
     }

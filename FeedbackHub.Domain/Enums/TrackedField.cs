@@ -26,6 +26,9 @@ namespace FeedbackHub.Domain.Enums
         AssignedTo,
 
         [Display(Name = "Due Date")]
-        DueDate
+        DueDate,
+
+        [Display(Name = "Attachment")]
+        Attachment
     }
 }

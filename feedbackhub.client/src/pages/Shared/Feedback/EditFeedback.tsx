@@ -206,7 +206,7 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
               </ul>
               {/* Kept in place while hidden, so a half-written comment is not lost. */}
               <div hidden={activeTab !== 'activity'}><TicketActivity reloadKey={activityKey} feedbackId={feedbackId} canAddInternalNote={isAdmin} feedbackTypes={feedbackTypes} /></div>
-              {activeTab === 'attachments' && <AttachmentSection feedbackId={feedbackId} />}
+              {activeTab === 'attachments' && <AttachmentSection feedbackId={feedbackId} onChanged={() => setActivityKey(key => key + 1)} />}
               {activeTab === 'links' && <LinkedFeedbacksSection feedbackId={feedbackId} onChanged={() => setActivityKey(key => key + 1)} />}
             </div>
           </section>

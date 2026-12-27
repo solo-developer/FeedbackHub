@@ -329,7 +329,7 @@ namespace FeedbackHub.Domain.Services.Implementations
 
         public async Task<List<FeedbackAttachmentDto>> GetAttachmentsAsync(int feedbackId, int userId)
         {
-            await _ticketAccessService.EnsureCanAccessAsync(userId, feedbackId);
+            var viewer = await _ticketAccessService.EnsureCanAccessAsync(userId, feedbackId);
             var feedback = await _repo.GetQueryableWithNoTracking().FirstOrDefaultAsync(a => a.Id == feedbackId) ?? throw new ItemNotFoundException("Feedback not found");
 
             return feedback.Attachments.OrderByDescending(a => a.CreatedDate).Select(a => new FeedbackAttachmentDto
@@ -339,16 +339,22 @@ namespace FeedbackHub.Domain.Services.Implementations
                 AttachmentIdentifier = a.AttachmentIdentifier,
                 DisplayName = a.DisplayName,
                 EnteredDate = a.CreatedDate,
-                EnteredBy = a.User.FullName
+                EnteredBy = a.User.FullName,
+                CanRemove = AttachmentRules.CanRemove(a.CreatedBy, userId, viewer.IsAdmin)
             }).ToList();
         }
 
         public async Task AddAttachmentsAsync(GenericDto<SaveFeedbackAttachmentDto> dto)
         {
             await _ticketAccessService.EnsureCanAccessAsync(dto.LoggedInUserId, dto.Model.FeedbackId);
+            if (dto.Model.Attachments is not { Count: > 0 } files) throw new InvalidValueException("Choose a file to attach.");
+
+            var entity = await _repo.GetByIdAsync(dto.Model.FeedbackId) ?? throw new ItemNotFoundException("Feedback not found.");
             using (TransactionScope tx = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
             {
-                await _attachmentService.SaveAsync(dto.Model.FeedbackId, dto.LoggedInUserId, dto.Model.Attachments);
+                await _attachmentService.SaveAsync(entity.Id, dto.LoggedInUserId, files);
+                entity.RecordAttachmentsAdded(files.Select(a => Path.GetFileName(a.FileName)), dto.LoggedInUserId);
+                await _repo.UpdateAsync(entity, entity.Id);
 
                 tx.Complete();
             }

@@ -9,10 +9,13 @@ import { buildFormData } from "../../../utils/FormDataHelper";
 
 interface AttachmentSectionProps {
   feedbackId: number;
+  /** Called after a file is added or removed. */
+  onChanged: () => void;
 }
 
 const AttachmentSection: React.FC<AttachmentSectionProps> = ({
-  feedbackId
+  feedbackId,
+  onChanged
 }) => {
 
   useEffect(() => {
@@ -44,6 +47,7 @@ const AttachmentSection: React.FC<AttachmentSectionProps> = ({
 
       if (response.Success) {
         fetchAttachmentsAsync();
+        onChanged();
         showToast("Attachments submitted successfully", response.ResponseType, {
           autoClose: 3000,
           draggable: true
@@ -71,6 +75,7 @@ const AttachmentSection: React.FC<AttachmentSectionProps> = ({
       if (response.Success) {
         setFileSelectionForDelete('');
         fetchAttachmentsAsync();
+        onChanged();
       }
       else {
         showToast(response.Message, response.ResponseType, {
@@ -153,14 +158,16 @@ const AttachmentSection: React.FC<AttachmentSectionProps> = ({
                   >
                     View
                   </a>
-                  <button
-                    className="btn btn-sm btn-outline-danger"
-                    onClick={() =>
-                      removeAttachmentBtnClicked(att.AttachmentIdentifier)
-                    }
-                  >
-                    Remove
-                  </button>
+                  {att.CanRemove && (
+                    <button
+                      className="btn btn-sm btn-outline-danger"
+                      onClick={() =>
+                        removeAttachmentBtnClicked(att.AttachmentIdentifier)
+                      }
+                    >
+                      Remove
+                    </button>
+                  )}
                 </div>
               </div>
             </li>

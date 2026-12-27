@@ -211,6 +211,20 @@ namespace FeedbackHub.Domain.Entities
         }
 
 
+        public void RecordAttachmentsAdded(IEnumerable<string> fileNames, int userId)
+        {
+            var revision = new FeedbackRevision(this.Id, userId);
+            foreach (var fileName in fileNames) TrackChangeIfDifferent(revision, TrackedField.Attachment, null, fileName);
+            this.Revisions.Add(revision);
+        }
+
+        public void RecordAttachmentRemoved(string fileName, int userId)
+        {
+            var revision = new FeedbackRevision(this.Id, userId);
+            TrackChangeIfDifferent(revision, TrackedField.Attachment, fileName, null);
+            this.Revisions.Add(revision);
+        }
+
         private void TrackChangeIfDifferent(FeedbackRevision revision, TrackedField field, string? oldValue, string? newValue)
         {
             if (oldValue != newValue)

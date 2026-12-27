@@ -118,11 +118,5 @@ namespace FeedbackHub.Domain.Entities
             var subscribedApp = AllowedApplications.Find(a => a.ApplicationId == applicationId && a.ClientId == clientId);
             AllowedApplications.Remove(subscribedApp);
         }
-
-        internal void ChangePassword(string newPassword)
-        {
-            var passwordHasher = new PasswordHasher<ApplicationUser>();
-            this.ApplicationUser.PasswordHash = passwordHasher.HashPassword(this.ApplicationUser, newPassword);
-        }
     }
 }

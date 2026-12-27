@@ -43,7 +43,7 @@ const BoardGroupSection: React.FC<GroupSectionProps> = ({ columns, groupingType,
 
     // Move the card straight away, and put it back if the server refuses.
     setStatus(feedbackId, newStatus);
-    const response = await updateStatusAsync({ FeedbackId: feedbackId, NewStatus: newStatus });
+    const response = await updateStatusAsync({ FeedbackId: feedbackId, NewStatus: newStatus, OldStatus: oldStatus });
     if (response.Success) {
       showToast('Status updated successfully.', 'success', { autoClose: 3000, draggable: true });
     } else {

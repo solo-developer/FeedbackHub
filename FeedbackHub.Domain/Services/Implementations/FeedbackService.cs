@@ -22,8 +22,9 @@ namespace FeedbackHub.Domain.Services.Implementations
         private readonly ITicketNotificationService _ticketNotificationService;
         private readonly IBaseRepository<UserDetail> _userRepo;
         private readonly IBaseRepository<FeedbacksLink> _feedbacksLinkRepo;
+        private readonly IResponseTargetService _responseTargetService;
 
-        public FeedbackService(IBaseRepository<Feedback> repo, ITicketSequenceRepository ticketSequenceRepo, IAttachmentService attachmentService, ITicketAccessService ticketAccessService, ITicketNotificationService ticketNotificationService, IBaseRepository<UserDetail> userRepo, IBaseRepository<FeedbacksLink> feedbacksLinkRepo)
+        public FeedbackService(IBaseRepository<Feedback> repo, ITicketSequenceRepository ticketSequenceRepo, IAttachmentService attachmentService, ITicketAccessService ticketAccessService, ITicketNotificationService ticketNotificationService, IBaseRepository<UserDetail> userRepo, IBaseRepository<FeedbacksLink> feedbacksLinkRepo, IResponseTargetService responseTargetService)
         {
             _repo = repo;
             _ticketSequenceRepo = ticketSequenceRepo;
@@ -32,6 +33,7 @@ namespace FeedbackHub.Domain.Services.Implementations
             _ticketNotificationService = ticketNotificationService;
             _userRepo = userRepo;
             _feedbacksLinkRepo = feedbacksLinkRepo;
+            _responseTargetService = responseTargetService;
         }
 
         public async Task<PaginatedDataResponseDto<FeedbackBasicDetailDto>> GetAsync<TFilterDto>(GenericDto<TFilterDto> request) where TFilterDto : FeedbackFilterDto
@@ -79,6 +81,11 @@ namespace FeedbackHub.Domain.Services.Implementations
                 {
                     queryable = queryable.Where(TicketRules.OverdueOn(DateOnly.FromDateTime(DateTime.Today)));
                 }
+
+                if (adminFilter.Model.DueSoon)
+                {
+                    queryable = queryable.Where(TicketRules.DueSoonOn(DateOnly.FromDateTime(DateTime.Today)));
+                }
             }
 
 
@@ -104,10 +111,9 @@ namespace FeedbackHub.Domain.Services.Implementations
             {
                 queryable = queryable.Where(a => a.CreatedDate.Date <= request.Model.ToDate.Value.Date);
             }
-            if (!string.IsNullOrEmpty(request.Model.Search))
+            if (!string.IsNullOrWhiteSpace(request.Model.Search))
             {
-                var normalisedSearch = request.Model.Search.ToLower().Trim();
-                queryable = queryable.Where(a => a.TicketId.ToString() == normalisedSearch || a.Title.ToLower().Contains(normalisedSearch));
+                queryable = queryable.Where(TicketRules.HasText(request.Model.Search, viewer));
             }
 
             return await GetPageAsync(queryable, viewer, request.Model.Skip, request.Model.Take, request.Model.IsForExport);
@@ -182,36 +188,81 @@ namespace FeedbackHub.Domain.Services.Implementations
                 Priority = a.Priority,
                 Status = a.Status,
                 Description = a.Description,
+                Version = a.Version,
+                EnteredBy = a.EnteredBy != null ? a.EnteredBy.FullName : null,
+                HasAutomaticDueDate = forAdmin ? a.DueDate != null && a.AutomaticDueDateFrom != null : null,
                 AssignedToId = forAdmin ? a.AssignedToId : null,
                 AssignedTo = forAdmin && a.AssignedTo != null ? a.AssignedTo.FullName : null,
                 DueDate = forAdmin ? a.DueDate : null
             };
         }
 
-        public async Task SaveAsync(GenericDto<SaveFeedbackDto> dto)
+        public async Task<int> SaveAsync(GenericDto<SaveFeedbackDto> dto)
         {
+            var applicationId = dto.ApplicationId.GetValueOrDefault();
             var viewer = await _ticketAccessService.GetViewerAsync(dto.LoggedInUserId);
-            if (!viewer.CanRaiseFor(dto.ApplicationId.GetValueOrDefault()))
+            if (!viewer.CanRaiseFor(applicationId))
                 throw new InvalidValueException("You do not have access to the selected application.");
 
+            return await RaiseAsync(dto.Model, dto.LoggedInUserId, applicationId, enteredById: null);
+        }
+
+        public async Task<int> SaveForClientAsync(GenericDto<SaveClientFeedbackDto> dto)
+        {
+            var model = dto.Model;
+            var raisers = await GetRaisersAsync(dto.LoggedInUserId);
+            if (!raisers.Any(a => a.UserId == model.UserId && a.ApplicationId == model.ApplicationId))
+                throw new InvalidValueException("You cannot raise a ticket for this person and application. Choose them again.");
+
+            return await RaiseAsync(model, model.UserId, model.ApplicationId, enteredById: dto.LoggedInUserId);
+        }
+
+        public async Task<List<TicketRaiserDto>> GetRaisersAsync(int userId)
+        {
+            var viewer = await _ticketAccessService.GetViewerAsync(userId);
+            if (!viewer.IsAdmin) throw new UnauthorisedException();
+
+            var raisers = await _userRepo.GetQueryableWithNoTracking()
+                .Where(a => !a.IsDeleted && a.RegistrationRequest != null && a.RegistrationRequest.Client.IsEnabled)
+                .SelectMany(a => a.AllowedApplications.Where(b => b.ClientId == a.RegistrationRequest.ClientId), (a, b) => new TicketRaiserDto
+                {
+                    UserId = a.Id,
+                    User = a.FullName,
+                    ClientId = b.ClientId,
+                    Client = b.Client.Name,
+                    ApplicationId = b.ApplicationId,
+                    Application = b.Application.Name
+                }).ToListAsync();
+            return raisers.Where(a => viewer.CanSee(a.ClientId, a.ApplicationId)).DistinctBy(a => (a.UserId, a.ApplicationId))
+                .OrderBy(a => a.Client).ThenBy(a => a.Application).ThenBy(a => a.User).ToList();
+        }
+
+        private async Task<int> RaiseAsync(SaveFeedbackDto model, int userId, int applicationId, int? enteredById)
+        {
+            if (string.IsNullOrWhiteSpace(model.Title)) throw new InvalidValueException("Enter a title.");
+            if (string.IsNullOrWhiteSpace(model.Description)) throw new InvalidValueException("Enter a description.");
+
+            var targets = await _responseTargetService.GetAsync();
             int feedbackId;
             using (TransactionScope tx = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
             {
                 var ticketNumber = await _ticketSequenceRepo.GetNewSequenceNumber();
 
-                var entity = new Feedback(dto.LoggedInUserId, dto.Model.FeedbackTypeId, dto.ApplicationId.GetValueOrDefault(), dto.Model.Priority, dto.Model.Title, dto.Model.Description);
+                var entity = new Feedback(userId, model.FeedbackTypeId, applicationId, model.Priority, model.Title, model.Description, enteredById);
 
                 entity.TicketId = ticketNumber;
+                entity.StartResponseTarget(targets, DateOnly.FromDateTime(DateTime.Today));
 
                 await _repo.InsertAsync(entity);
 
-                await _attachmentService.SaveAsync(entity.Id, dto.LoggedInUserId, dto.Model.Attachments);
+                await _attachmentService.SaveAsync(entity.Id, enteredById ?? userId, model.Attachments);
 
                 feedbackId = entity.Id;
                 tx.Complete();
             }
 
             await _ticketNotificationService.TicketRaisedAsync(feedbackId);
+            return feedbackId;
         }
 
         public async Task<FeedbackDetailDto> GetByIdAsync(int id, int userId)
@@ -227,6 +278,8 @@ namespace FeedbackHub.Domain.Services.Implementations
             var model = dto.Model;
             var viewer = await _ticketAccessService.EnsureCanAccessAsync(dto.LoggedInUserId, model.Id);
             var entity = await _repo.GetByIdAsync(model.Id) ?? throw new ItemNotFoundException("Feedback not found.");
+            entity.EnsureUnchangedSince(model.Version);
+            var targets = await _responseTargetService.GetAsync();
 
             var oldStatus = entity.Status;
             var oldAssigneeId = entity.AssignedToId;
@@ -235,14 +288,14 @@ namespace FeedbackHub.Domain.Services.Implementations
                 if (viewer.IsAdmin)
                 {
                     var assignee = await GetAssigneeAsync(entity, model.AssignedToId);
-                    entity.UpdateByAdmin(dto.LoggedInUserId, model.FeedbackTypeId, model.Priority, model.Title, model.Description, model.Status, assignee, model.DueDate);
+                    entity.UpdateByAdmin(dto.LoggedInUserId, model.FeedbackTypeId, model.Priority, model.Title, model.Description, model.Status, assignee, model.DueDate, targets);
                 }
                 else
                 {
-                    entity.UpdateByClient(dto.LoggedInUserId, model.FeedbackTypeId, model.Priority, model.Title, model.Description, model.Status);
+                    entity.UpdateByClient(dto.LoggedInUserId, model.FeedbackTypeId, model.Priority, model.Title, model.Description, model.Status, targets);
                 }
 
-                await _repo.UpdateAsync(entity, entity.Id);
+                await SaveChangesAsync(entity);
 
                 tx.Complete();
             }
@@ -252,6 +305,19 @@ namespace FeedbackHub.Domain.Services.Implementations
             await _ticketNotificationService.StatusChangedAsync(entity.Id, dto.LoggedInUserId, oldStatus);
         }
 
+        private async Task SaveChangesAsync(Feedback ticket)
+        {
+            try
+            {
+                await _repo.UpdateAsync(ticket, ticket.Id);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                // Changed by someone else after it was read above.
+                throw new ConflictException();
+            }
+        }
+
         private async Task<UserDetail?> GetAssigneeAsync(Feedback ticket, int? assignedToId)
         {
             // An unchanged assignee is kept even if they have since lost access.
@@ -259,10 +325,71 @@ namespace FeedbackHub.Domain.Services.Implementations
             if (assignedToId == null) return null;
 
             var admins = await _ticketAccessService.GetActiveAdminsAsync();
-            var clientId = ticket.User.RegistrationRequest.ClientId;
-            if (!admins.Any(a => a.UserId == assignedToId && a.CanSee(clientId, ticket.ApplicationId)))
+            if (!CanBeAssigned(ticket, admins.FirstOrDefault(a => a.UserId == assignedToId)))
                 throw new InvalidValueException("The selected assignee does not have access to this ticket.");
             return await _userRepo.GetByIdAsync(assignedToId.Value);
+        }
+
+        private static bool CanBeAssigned(Feedback ticket, TicketViewer? activeAdmin) =>
+            activeAdmin != null && activeAdmin.CanSee(ticket.User.RegistrationRequest.ClientId, ticket.ApplicationId);
+
+        public async Task<FeedbackBulkUpdateResultDto> BulkUpdateAsync(GenericDto<FeedbackBulkUpdateDto> dto)
+        {
+            var model = dto.Model;
+            var ids = model.Ids.Distinct().ToList();
+            if (ids.Count == 0) throw new InvalidValueException("Select at least one ticket.");
+            if (ids.Count > FeedbackBulkUpdateDto.MaxTickets) throw new InvalidValueException($"Select at most {FeedbackBulkUpdateDto.MaxTickets} tickets.");
+            if (model.Status == null && !model.ChangeAssignee && !model.ChangeDueDate) throw new InvalidValueException("Choose what to change.");
+
+            var viewer = await _ticketAccessService.GetViewerAsync(dto.LoggedInUserId);
+            if (!viewer.IsAdmin) throw new UnauthorisedException();
+
+            TicketViewer? newAssignee = null;
+            UserDetail? newAssigneeUser = null;
+            if (model.ChangeAssignee && model.AssignedToId.HasValue)
+            {
+                newAssignee = (await _ticketAccessService.GetActiveAdminsAsync()).FirstOrDefault(a => a.UserId == model.AssignedToId)
+                    ?? throw new InvalidValueException("The selected assignee is no longer available.");
+                newAssigneeUser = await _userRepo.GetByIdAsync(newAssignee.UserId);
+            }
+
+            var tickets = await _repo.GetQueryable().Where(a => ids.Contains(a.Id)).Where(viewer.CanView())
+                .Include(a => a.AssignedTo).Include(a => a.User).ThenInclude(a => a.RegistrationRequest).ToListAsync();
+            var result = new FeedbackBulkUpdateResultDto
+            {
+                Failures = ids.Except(tickets.Select(a => a.Id))
+                    .Select(a => new FeedbackBulkUpdateFailureDto { FeedbackId = a, Reason = "This ticket is no longer available." }).ToList()
+            };
+
+            var targets = await _responseTargetService.GetAsync();
+            var changed = new List<(Feedback Ticket, TicketStatus OldStatus, int? OldAssigneeId)>();
+            foreach (var ticket in tickets)
+            {
+                if (newAssignee != null && ticket.AssignedToId != newAssignee.UserId && !CanBeAssigned(ticket, newAssignee))
+                {
+                    result.Failures.Add(new FeedbackBulkUpdateFailureDto { FeedbackId = ticket.Id, TicketId = ticket.TicketId, Reason = $"{newAssigneeUser!.FullName} does not have access to this ticket." });
+                    continue;
+                }
+
+                result.UpdatedCount++;
+                var before = (ticket, ticket.Status, ticket.AssignedToId);
+                if (ticket.UpdateWorkflow(dto.LoggedInUserId, model.Status ?? ticket.Status, model.ChangeAssignee ? newAssigneeUser : ticket.AssignedTo, model.ChangeDueDate ? model.DueDate : ticket.DueDate, targets))
+                    changed.Add(before);
+            }
+
+            using (TransactionScope tx = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
+            {
+                foreach (var (ticket, _, _) in changed) await SaveChangesAsync(ticket);
+                tx.Complete();
+            }
+
+            foreach (var (ticket, oldStatus, oldAssigneeId) in changed)
+            {
+                if (ticket.AssignedToId != oldAssigneeId)
+                    await _ticketNotificationService.AssignedAsync(ticket.Id, dto.LoggedInUserId);
+                await _ticketNotificationService.StatusChangedAsync(ticket.Id, dto.LoggedInUserId, oldStatus);
+            }
+            return result;
         }
 
         public async Task<List<GenericDropdownDto<int, string>>> GetAssigneeOptionsAsync(int? feedbackId, int userId)
@@ -314,7 +441,7 @@ namespace FeedbackHub.Domain.Services.Implementations
 
         public async Task<List<FeedbackAttachmentDto>> GetAttachmentsAsync(int feedbackId, int userId)
         {
-            await _ticketAccessService.EnsureCanAccessAsync(userId, feedbackId);
+            var viewer = await _ticketAccessService.EnsureCanAccessAsync(userId, feedbackId);
             var feedback = await _repo.GetQueryableWithNoTracking().FirstOrDefaultAsync(a => a.Id == feedbackId) ?? throw new ItemNotFoundException("Feedback not found");
 
             return feedback.Attachments.OrderByDescending(a => a.CreatedDate).Select(a => new FeedbackAttachmentDto
@@ -324,16 +451,22 @@ namespace FeedbackHub.Domain.Services.Implementations
                 AttachmentIdentifier = a.AttachmentIdentifier,
                 DisplayName = a.DisplayName,
                 EnteredDate = a.CreatedDate,
-                EnteredBy = a.User.FullName
+                EnteredBy = a.User.FullName,
+                CanRemove = AttachmentRules.CanRemove(a.CreatedBy, userId, viewer.IsAdmin)
             }).ToList();
         }
 
         public async Task AddAttachmentsAsync(GenericDto<SaveFeedbackAttachmentDto> dto)
         {
             await _ticketAccessService.EnsureCanAccessAsync(dto.LoggedInUserId, dto.Model.FeedbackId);
+            if (dto.Model.Attachments is not { Count: > 0 } files) throw new InvalidValueException("Choose a file to attach.");
+
+            var entity = await _repo.GetByIdAsync(dto.Model.FeedbackId) ?? throw new ItemNotFoundException("Feedback not found.");
             using (TransactionScope tx = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
             {
-                await _attachmentService.SaveAsync(dto.Model.FeedbackId, dto.LoggedInUserId, dto.Model.Attachments);
+                await _attachmentService.SaveAsync(entity.Id, dto.LoggedInUserId, files);
+                entity.RecordAttachmentsAdded(files.Select(a => Path.GetFileName(a.FileName)), dto.LoggedInUserId);
+                await _repo.UpdateAsync(entity, entity.Id);
 
                 tx.Complete();
             }
@@ -405,6 +538,7 @@ namespace FeedbackHub.Domain.Services.Implementations
             if (viewer.IsAdmin)
             {
                 summary.UnassignedCount = await visible.CountAsync(a => a.Status == TicketStatus.Open && a.AssignedToId == null);
+                summary.DueSoonCount = await visible.CountAsync(TicketRules.DueSoonOn(DateOnly.FromDateTime(DateTime.Today)));
                 summary.OverdueCount = await visible.CountAsync(TicketRules.OverdueOn(DateOnly.FromDateTime(DateTime.Today)));
             }
 
@@ -500,12 +634,15 @@ namespace FeedbackHub.Domain.Services.Implementations
             var entity = await _repo.GetByIdAsync(dto.Model.FeedbackId) ?? throw new ItemNotFoundException("Feedback not found.");
 
             var oldStatus = entity.Status;
+            if (dto.Model.OldStatus.HasValue && dto.Model.OldStatus != oldStatus)
+                throw new ConflictException("Someone else already changed the status of this ticket. Reload to see the latest version.");
+            var targets = await _responseTargetService.GetAsync();
             using (TransactionScope tx = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
             {
-                if (viewer.IsAdmin) entity.UpdateStatus(dto.LoggedInUserId, dto.Model.NewStatus);
-                else entity.UpdateStatusByClient(dto.LoggedInUserId, dto.Model.NewStatus);
+                if (viewer.IsAdmin) entity.UpdateStatus(dto.LoggedInUserId, dto.Model.NewStatus, targets);
+                else entity.UpdateStatusByClient(dto.LoggedInUserId, dto.Model.NewStatus, targets);
 
-                await _repo.UpdateAsync(entity, entity.Id);
+                await SaveChangesAsync(entity);
 
                 tx.Complete();
             }

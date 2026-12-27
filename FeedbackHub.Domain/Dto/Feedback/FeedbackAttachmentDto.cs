@@ -8,6 +8,6 @@
         public string AttachmentIdentifier { get; set; }
         public string EnteredBy { get; set; }
         public DateTime EnteredDate { get; set; }
-     
+        public bool CanRemove { get; set; }
     }
 }

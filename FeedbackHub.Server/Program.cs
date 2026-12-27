@@ -13,17 +13,21 @@ using FeedbackHub.Server.DataSeeder;
 using FeedbackHub.Server.Models;
 using FeedbackHub.Server.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Serilog;
 using System.Text;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 
 namespace FeedbackHub.Server
 {
     public class Program
     {
+        public const string SignInRateLimit = "sign-in";
+
         public static async Task Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
@@ -39,8 +43,25 @@ namespace FeedbackHub.Server
             });
          
 
-            builder.Services.AddIdentity<ApplicationUser, ApplicationRole>(options => options.SignIn.RequireConfirmedAccount = false)
-            .AddEntityFrameworkStores<AppDbContext>();
+            builder.Services.AddIdentity<ApplicationUser, ApplicationRole>(options =>
+            {
+                options.SignIn.RequireConfirmedAccount = false;
+                options.Lockout.MaxFailedAccessAttempts = Constants.MAX_FAILED_LOGINS;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(Constants.LOGIN_PAUSE_MINUTES);
+            })
+            .AddEntityFrameworkStores<AppDbContext>()
+            .AddDefaultTokenProviders();
+            builder.Services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = TimeSpan.FromHours(Constants.PASSWORD_RESET_LINK_HOURS));
+
+            builder.Services.AddMemoryCache();
+            builder.Services.AddRateLimiter(options =>
+            {
+                options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+                // Per address, across all accounts. A single account is protected by the lockout above.
+                options.AddPolicy(SignInRateLimit, context => RateLimitPartition.GetFixedWindowLimiter(
+                    context.Connection.RemoteIpAddress?.ToString() ?? string.Empty,
+                    _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
+            });
 
             RegisterServices(builder.Services);
             // Add services to the container.
@@ -165,6 +186,7 @@ namespace FeedbackHub.Server
 
             app.UseHttpsRedirection();
 
+            app.UseRateLimiter();
             app.UseAuthentication();
             app.UseAuthorization();
 
@@ -192,6 +214,7 @@ namespace FeedbackHub.Server
             services.AddScoped<IApplicationInfoProvider, ApplicationInfoProvider>();
             services.AddScoped<IUserContext, UserContext>();
             services.AddScoped<IAuthTokenService, AuthTokenService>();
+            services.AddHostedService<DueReminderWorker>();
         }
     }
 }

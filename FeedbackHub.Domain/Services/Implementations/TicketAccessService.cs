@@ -31,7 +31,7 @@ namespace FeedbackHub.Domain.Services.Implementations
 
         public async Task<TicketViewer> GetViewerAsync(int userId)
         {
-            return await _userRepo.GetQueryableWithNoTracking().Where(a => a.Id == userId && !a.IsDeleted).Select(ToViewer).FirstOrDefaultAsync()
+            return await _userRepo.GetQueryableWithNoTracking().Where(a => a.Id == userId && !a.IsDeleted && (a.RegistrationRequest == null || a.RegistrationRequest.Client.IsEnabled)).Select(ToViewer).FirstOrDefaultAsync()
                 ?? throw new UnauthorisedException();
         }
 

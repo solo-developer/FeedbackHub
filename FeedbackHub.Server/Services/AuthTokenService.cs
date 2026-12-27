@@ -46,7 +46,7 @@ namespace FeedbackHub.Server.Services
             if (user is null) return null;
 
             var userDetail = await _userService.GetUserDetailByAspUserIdAsync(user.Id);
-            if (userDetail is null || userDetail.IsDeleted) return null;
+            if (userDetail is null || !userDetail.CanSignIn) return null;
 
             var stored = (await _userManager.GetAuthenticationTokenAsync(user, Constants.TOKEN_PROVIDER, Constants.REFRESH_TOKEN_NAME))?.Split('|');
             if (stored is not { Length: 2 } || !long.TryParse(stored[1], out var expiresAt)) return null;

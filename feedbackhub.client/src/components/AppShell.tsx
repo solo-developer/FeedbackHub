@@ -8,6 +8,7 @@ import { handleLogout } from '../services/AuthService';
 import { useUser } from '../contexts/UserContext';
 import { BrandMark } from './Brand';
 import Avatar from './Avatar';
+import NotificationBell from './NotificationBell';
 
 export interface NavSection {
   label?: string;
@@ -68,8 +69,8 @@ const AppShell: React.FC<AppShellProps> = ({ home, sections, topbar, profilePath
             <FontAwesomeIcon icon={faBars} />
           </button>
           {topbar}
+          <NotificationBell />
           <NavDropdown
-            className="ms-auto"
             align="end"
             id="profileDropdown"
             title={<><Avatar name={user?.Fullname} image={user?.AvatarBase64} /><span className="fh-hide-sm">{user?.Fullname}</span></>}

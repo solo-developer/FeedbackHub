@@ -20,6 +20,7 @@ export interface AdminFeedbackFilterDto extends FeedbackFilterDto {
     AssignedToMe?: boolean;
     Unassigned?: boolean;
     Overdue?: boolean;
+    DueSoon?: boolean;
 }
 
 export interface TicketSearchDto {

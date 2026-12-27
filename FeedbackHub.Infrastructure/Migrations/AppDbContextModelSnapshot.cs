@@ -256,6 +256,9 @@ namespace FeedbackHub.Infrastructure.Migrations
                     b.Property<int?>("AssignedToId")
                         .HasColumnType("int");
 
+                    b.Property<DateOnly?>("AutomaticDueDateFrom")
+                        .HasColumnType("date");
+
                     b.Property<DateTime>("CreatedDate")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
@@ -265,8 +268,17 @@ namespace FeedbackHub.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("DescriptionText")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateOnly?>("DueDate")
                         .HasColumnType("date");
+
+                    b.Property<DateOnly?>("DueReminderFor")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("EnteredById")
+                        .HasColumnType("int");
 
                     b.Property<int>("FeedbackTypeId")
                         .HasColumnType("int");
@@ -296,11 +308,19 @@ namespace FeedbackHub.Infrastructure.Migrations
                     b.Property<int>("UserId")
                         .HasColumnType("int");
 
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
                     b.HasKey("Id");
 
                     b.HasIndex("ApplicationId");
 
                     b.HasIndex("AssignedToId");
+
+                    b.HasIndex("EnteredById");
 
                     b.HasIndex("FeedbackTypeId");
 
@@ -461,6 +481,40 @@ namespace FeedbackHub.Infrastructure.Migrations
                     b.HasIndex("TargetFeedbackId");
 
                     b.ToTable("FeedbackLinks");
+                });
+
+            modelBuilder.Entity("FeedbackHub.Domain.Entities.Notification", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("FeedbackId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(1200)
+                        .HasColumnType("nvarchar(1200)");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FeedbackId");
+
+                    b.HasIndex("UserId", "ReadAt");
+
+                    b.ToTable("Notifications");
                 });
 
             modelBuilder.Entity("FeedbackHub.Domain.Entities.RegistrationRequest", b =>
@@ -875,6 +929,11 @@ namespace FeedbackHub.Infrastructure.Migrations
                         .HasForeignKey("AssignedToId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("FeedbackHub.Domain.Entities.UserDetail", "EnteredBy")
+                        .WithMany()
+                        .HasForeignKey("EnteredById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("FeedbackHub.Domain.Entities.FeedbackType", "FeedbackType")
                         .WithMany()
                         .HasForeignKey("FeedbackTypeId")
@@ -890,6 +949,8 @@ namespace FeedbackHub.Infrastructure.Migrations
                     b.Navigation("Application");
 
                     b.Navigation("AssignedTo");
+
+                    b.Navigation("EnteredBy");
 
                     b.Navigation("FeedbackType");
 
@@ -970,6 +1031,25 @@ namespace FeedbackHub.Infrastructure.Migrations
                     b.Navigation("TargetFeedback");
 
                     b.Navigation("UserDetail");
+                });
+
+            modelBuilder.Entity("FeedbackHub.Domain.Entities.Notification", b =>
+                {
+                    b.HasOne("FeedbackHub.Domain.Entities.Feedback", "Feedback")
+                        .WithMany()
+                        .HasForeignKey("FeedbackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("FeedbackHub.Domain.Entities.UserDetail", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Feedback");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("FeedbackHub.Domain.Entities.RegistrationRequest", b =>

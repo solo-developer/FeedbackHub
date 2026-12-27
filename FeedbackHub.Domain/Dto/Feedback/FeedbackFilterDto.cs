@@ -29,6 +29,7 @@ namespace FeedbackHub.Domain.Dto
         public bool AssignedToMe { get; set; }
         public bool Unassigned { get; set; }
         public bool Overdue { get; set; }
+        public bool DueSoon { get; set; }
     }
 
     public class BoardFeedbackFilterDto

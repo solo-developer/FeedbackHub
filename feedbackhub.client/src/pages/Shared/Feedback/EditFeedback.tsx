@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import AdminLayout from '../../Admin/AdminLayout';
 import ConsumerLayout from '../../Consumer/ConsumerLayout';
 import { useAuth } from '../../../contexts/AuthContext';
@@ -9,9 +9,11 @@ import { ADMIN_ROLE } from '../../../utils/Constants';
 import { EnumToDropdownOptions } from '../../../utils/EnumHelper';
 import { formatToCustomDateTime } from '../../../utils/DateHelper';
 import { handleApiResponse } from '../../../utils/ResponseHandler';
+import { mergeTicketEdits } from '../../../utils/mergeTicketEdits';
 import { useUnsavedWarning } from '../../../utils/useUnsavedWarning';
 import { getAssigneeOptionsAsync, getFeedbackByIdAsync, updateFeedbackAsync, updateStatusAsync } from '../../../services/FeedbackService';
 import { getAllFeedbackTypesAsync } from '../../../services/FeedbackTypeService';
+import { markNotificationsReadAsync } from '../../../services/NotificationService';
 import { FeedbackUpdateDto } from '../../../types/feedback/FeedbackUpdateDto';
 import { FeedbackDto } from '../../../types/feedback/FeedbackBasicDetailDto';
 import { FeedbackTypeDto } from '../../../types/feedbacktype/FeedbackTypeDto';
@@ -37,10 +39,13 @@ const toForm = (ticket: FeedbackDto): FeedbackUpdateDto => ({
   Description: ticket.Description,
   AssignedToId: ticket.AssignedToId ?? null,
   DueDate: ticket.DueDate ?? null,
+  Version: ticket.Version,
 });
 
 const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedbackId, isAdmin }) => {
   const navigate = useNavigate();
+  // Changes when a notification of this same ticket is opened, which loads what is new.
+  const { key: visit } = useLocation();
   const { showToast } = useToast();
 
   const [ticket, setTicket] = useState<FeedbackDto>();
@@ -52,6 +57,8 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
   const [assigneeOptions, setAssigneeOptions] = useState<GenericDropdownDto<number, string>[]>([]);
   const [activeTab, setActiveTab] = useState<Tab>('activity');
   const [activityKey, setActivityKey] = useState(0);
+  const [conflict, setConflict] = useState<{ changedByOthers: string; changedByBoth: string }>();
+  const [editorKey, setEditorKey] = useState(0);
 
   const hasChanges = JSON.stringify(form) !== JSON.stringify(saved);
   useUnsavedWarning(hasChanges);
@@ -62,6 +69,7 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
       setTicket(response.Data);
       setSaved(toForm(response.Data));
       setForm(toForm(response.Data));
+      setConflict(undefined);
     } else {
       setIsMissing(true);
       showToast(response.Message, response.ResponseType);
@@ -71,10 +79,16 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
 
   useEffect(() => {
     getAllFeedbackTypesAsync().then(response => handleApiResponse(response, showToast, undefined, () => setFeedbackTypes(response.Data)));
+  }, []);
+
+  useEffect(() => {
+    if (hasChanges) return; // Saving will point out anything newer.
     loadTicket().then(isFound => {
-      if (isFound && isAdmin) getAssigneeOptionsAsync(feedbackId).then(response => handleApiResponse(response, showToast, undefined, () => setAssigneeOptions(response.Data)));
+      if (!isFound) return;
+      markNotificationsReadAsync(feedbackId);
+      if (isAdmin) getAssigneeOptionsAsync(feedbackId).then(response => handleApiResponse(response, showToast, undefined, () => setAssigneeOptions(response.Data)));
     });
-  }, [feedbackId]);
+  }, [feedbackId, visit]);
 
   if (isMissing) return (
     <div className="fh-empty">
@@ -99,17 +113,33 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
     loadTicket();
   };
 
+  // Someone else saved first: show their version with the unsaved edits kept on top, to be checked and saved again.
+  const takeLatest = async () => {
+    const response = await getFeedbackByIdAsync(feedbackId);
+    if (!response.Success) return showToast(response.Message, response.ResponseType);
+    const merged = mergeTicketEdits(toForm(ticket), toForm(response.Data), saved!, form);
+    setTicket(response.Data);
+    setSaved(merged.saved);
+    setForm(merged.form);
+    setConflict(merged);
+    if (merged.isDescriptionNew) setEditorKey(key => key + 1);
+    setActivityKey(key => key + 1);
+    window.scrollTo({ top: 0 });
+  };
+
   const save = async () => {
     setIsSaving(true);
     // Send the stored description if only the editor's tidying differs, so it isn't recorded as an edit.
     const Description = form.Description === saved?.Description ? ticket.Description : form.Description;
     const response = await updateFeedbackAsync({ ...form, Description });
     setIsSaving(false);
+    if (!response.Success && response.Data?.IsConflict) return takeLatest();
     handleApiResponse(response, showToast, 'Feedback updated successfully', reload);
   };
 
   const changeStatus = async (newStatus: TicketStatus, message: string) => {
-    const response = await updateStatusAsync({ FeedbackId: feedbackId, NewStatus: newStatus });
+    const response = await updateStatusAsync({ FeedbackId: feedbackId, NewStatus: newStatus, OldStatus: ticket.Status });
+    if (!response.Success && response.Data?.IsConflict) reload();
     handleApiResponse(response, showToast, message, reload);
   };
 
@@ -128,16 +158,25 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
           <div className="d-flex flex-wrap align-items-center gap-3">
             <StatusBadge status={ticket.Status} />
             <PriorityBadge priority={ticket.Priority} />
-            <DueDateLabel dueDate={ticket.DueDate} isOverdue={ticket.IsOverdue} />
+            <DueDateLabel dueDate={ticket.DueDate} isOverdue={ticket.IsOverdue} isDueSoon={ticket.IsDueSoon} />
           </div>
         </div>
-        {canEdit && (
-          <div className="d-flex align-items-center gap-2">
-            {hasChanges && <button type="button" className="btn btn-outline-secondary" onClick={() => setForm(saved)}>Discard</button>}
-            <button type="button" className="btn btn-primary" onClick={save} disabled={!hasChanges || isSaving}>{isSaving ? 'Saving...' : 'Save Changes'}</button>
-          </div>
-        )}
+        <div className="d-flex align-items-center gap-2">
+          {hasChanges && <button type="button" className="btn btn-outline-secondary" onClick={() => { setForm(saved); setConflict(undefined); }}>Discard</button>}
+          {canEdit && <button type="button" className="btn btn-primary" onClick={save} disabled={!hasChanges || isSaving}>{isSaving ? 'Saving...' : 'Save Changes'}</button>}
+        </div>
       </div>
+
+      {conflict && (
+        <div className="alert alert-warning" role="alert">
+          <strong>Someone else changed this ticket while you were editing.</strong>{' '}
+          {conflict.changedByOthers && <>They changed: {conflict.changedByOthers}. </>}
+          {canEdit
+            ? <>You are now seeing the latest version, with your unsaved changes kept. Check it, then save again.</>
+            : <>Your changes were not saved, because work on the ticket has started. Copy what you need into a comment, then discard them.</>}
+          {conflict.changedByBoth && <div>You both changed: {conflict.changedByBoth}. Your version is shown.</div>}
+        </div>
+      )}
 
       {!isAdmin && ticket.Status === TicketStatus.Resolved && (
         <div className="alert alert-success d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -161,7 +200,7 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
                 <input type="text" className="form-control" id="title" name="Title" value={form.Title} onChange={e => change({ Title: e.target.value })} disabled={!canEdit} required />
               </div>
               <label className="form-label">Description</label>
-              <RichTextEditor key={String(canEdit)} value={form.Description} onChange={changeDescription} disabled={!canEdit} height={canEdit ? 300 : 220} />
+              <RichTextEditor key={`${canEdit}-${editorKey}`} value={form.Description} onChange={changeDescription} disabled={!canEdit} height={canEdit ? 300 : 220} />
             </div>
           </section>
 
@@ -175,8 +214,8 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
                 ))}
               </ul>
               {/* Kept in place while hidden, so a half-written comment is not lost. */}
-              <div hidden={activeTab !== 'activity'}><TicketActivity reloadKey={activityKey} feedbackId={feedbackId} canAddInternalNote={isAdmin} feedbackTypes={feedbackTypes} /></div>
-              {activeTab === 'attachments' && <AttachmentSection feedbackId={feedbackId} />}
+              <div hidden={activeTab !== 'activity'}><TicketActivity reloadKey={`${activityKey}-${visit}`} feedbackId={feedbackId} canAddInternalNote={isAdmin} feedbackTypes={feedbackTypes} /></div>
+              {activeTab === 'attachments' && <AttachmentSection feedbackId={feedbackId} onChanged={() => setActivityKey(key => key + 1)} />}
               {activeTab === 'links' && <LinkedFeedbacksSection feedbackId={feedbackId} onChanged={() => setActivityKey(key => key + 1)} />}
             </div>
           </section>
@@ -214,6 +253,7 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
                 <div>
                   <label className="form-label" htmlFor="due-date">Due date</label>
                   <input className="form-control" type="date" id="due-date" name="DueDate" value={form.DueDate ?? ''} onChange={e => change({ DueDate: e.target.value || null })} />
+                  {ticket.HasAutomaticDueDate && form.DueDate === saved?.DueDate && <span className="fh-sub">Follows from the priority, until you change it.</span>}
                 </div>
               </>
             )}
@@ -222,6 +262,7 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
               <dt>Client</dt><dd>{ticket.Client}</dd>
               <dt>Application</dt><dd>{ticket.Application}</dd>
               <dt>Raised by</dt><dd>{ticket.CreatedBy}</dd>
+              {ticket.EnteredBy && <><dt>Entered by</dt><dd>{ticket.EnteredBy}</dd></>}
               <dt>Raised</dt><dd>{formatToCustomDateTime(ticket.CreatedDate.toString())}</dd>
             </dl>
           </div>

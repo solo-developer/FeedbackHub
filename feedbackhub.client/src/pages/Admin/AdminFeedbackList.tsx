@@ -4,6 +4,7 @@ import { AdminFeedbackFilterDto } from '../../types/feedback/FeedbackFilterDto';
 import { FeedbackBasicDetailDto } from '../../types/feedback/FeedbackBasicDetailDto';
 import PagePanel from '../../components/PagePanel';
 import GenericTable from '../../components/GenericTable';
+import BulkTicketActions from '../../components/BulkTicketActions';
 import ListFilters, { FilterField } from '../../components/ListFilters';
 import { adminTicketColumns } from '../../components/ticketColumns';
 import { getForAdminAsync } from '../../services/FeedbackService';
@@ -22,10 +23,11 @@ const AdminFeedbackListPage: React.FC<{ assignedToMe?: boolean }> = ({ assignedT
   const { showToast } = useToast();
   const filters = useUrlFilters();
 
-  const options = useTicketOptions(['types', 'clients', 'applications', 'users', ...(assignedToMe ? [] : ['assignees' as const])]);
+  const options = useTicketOptions(['types', 'clients', 'applications', 'users', 'assignees']);
   const [data, setData] = useState<FeedbackBasicDetailDto[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+  const [updateCount, setUpdateCount] = useState(0);
   const latestRequest = useRef(0);
 
   const request: AdminFeedbackFilterDto = {
@@ -41,6 +43,7 @@ const AdminFeedbackListPage: React.FC<{ assignedToMe?: boolean }> = ({ assignedT
     AssignedToId: filters.number('assignee'),
     Unassigned: filters.text('assignee') === 'none',
     Overdue: filters.text('overdue') === '1',
+    DueSoon: filters.text('dueSoon') === '1',
     FromDate: filters.text('from') || undefined,
     ToDate: filters.text('to') || undefined,
     Search: filters.text('q') || undefined,
@@ -56,12 +59,13 @@ const AdminFeedbackListPage: React.FC<{ assignedToMe?: boolean }> = ({ assignedT
       if (response.Success) {
         setData(response.Data.Data);
         setTotalCount(response.Data.TotalCount);
+        filters.leaveEmptyPage(response.Data);
       } else {
         showToast(response.Message, response.ResponseType);
       }
     };
     load();
-  }, [filters.key]);
+  }, [filters.key, updateCount]);
 
   const getDataForExport = async () => {
     const response = await getForAdminAsync(request, true);
@@ -81,6 +85,7 @@ const AdminFeedbackListPage: React.FC<{ assignedToMe?: boolean }> = ({ assignedT
     { key: 'from', label: 'Raised from', type: 'date' },
     { key: 'to', label: 'Raised to', type: 'date' },
     { key: 'overdue', label: 'Overdue only', type: 'toggle' },
+    { key: 'dueSoon', label: 'Due today or tomorrow only', type: 'toggle' },
   ];
 
   return (
@@ -90,6 +95,10 @@ const AdminFeedbackListPage: React.FC<{ assignedToMe?: boolean }> = ({ assignedT
         columns={adminTicketColumns as any}
         data={data}
         isLoading={isLoading}
+        getRowId={(row: any) => row.Id}
+        renderSelectionActions={(ids, clear) => (
+          <BulkTicketActions ids={ids as number[]} assignees={options.assignees} onClear={clear} onUpdated={() => setUpdateCount(count => count + 1)} />
+        )}
         onRowClick={(row: any) => navigate(`/feedback/${row.Id}`)}
         enablePagination
         paginationType="server"

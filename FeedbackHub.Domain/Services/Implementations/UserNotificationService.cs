@@ -2,6 +2,7 @@
 using FeedbackHub.Domain.Entities;
 using FeedbackHub.Domain.Repositories.Interface;
 using FeedbackHub.Domain.Services.Interface;
+using Microsoft.EntityFrameworkCore;
 using System.Transactions;
 
 namespace FeedbackHub.Domain.Services.Implementations
@@ -9,15 +10,18 @@ namespace FeedbackHub.Domain.Services.Implementations
     public class UserNotificationService : IUserNotificationService
     {
         private readonly IBaseRepository<UserFeedbackEmailSubscription> _repo;
-        public UserNotificationService(IBaseRepository<UserFeedbackEmailSubscription> repo)
+        private readonly IBaseRepository<FeedbackType> _feedbackTypeRepo;
+        public UserNotificationService(IBaseRepository<UserFeedbackEmailSubscription> repo, IBaseRepository<FeedbackType> feedbackTypeRepo)
         {
             _repo = repo;
+            _feedbackTypeRepo = feedbackTypeRepo;
         }
         public async Task<UserNotificationDto> GetSetting(int userId, int applicationId)
         {
             var userNotification = await _repo.FindAsync(x => x.UserId == userId && x.ApplicationId == applicationId);
 
-            if (userNotification == null) return new UserNotificationDto();
+            if (userNotification == null)
+                return UserNotificationDto.EverythingOn(await _feedbackTypeRepo.GetQueryableWithNoTracking().Select(x => x.Id).ToListAsync());
 
             return new UserNotificationDto
             {

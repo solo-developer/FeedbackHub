@@ -16,6 +16,8 @@ import { AppSwitcherProvider } from './contexts/AppSwitcherContext';
 import { ADMIN_ROLE } from './utils/Constants';
 import EditFeedbackPage from './pages/Shared/Feedback/EditFeedback';
 import ChangePasswordPage from './pages/ChangePassword';
+import ForgotPasswordPage from './pages/ForgotPassword';
+import ResetPasswordPage from './pages/ResetPassword';
 import { UserProvider } from './contexts/UserContext';
 
 const App = () => {
@@ -52,6 +54,8 @@ const AppRoutes = () => {
       <Routes>
 
         <Route path="/login" element={<HomeScreenPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/register" element={<RegistrationRequestPage />} />
         <Route element={<ProtectedRoute />}>
           <Route path="/admin-dashboard" element={<UserProvider> <AdminDashboardPage /></UserProvider>} />

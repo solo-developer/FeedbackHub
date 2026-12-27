@@ -23,6 +23,7 @@ namespace FeedbackHub.Domain.Services.Implementations
 
         public async Task SaveAsync(int feedbackId, int createdBy, List<IFormFile> files)
         {
+            AttachmentRules.EnsureAllowed(files);
             using (TransactionScope tx = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
             {
                 foreach (var file in files)
@@ -51,8 +52,11 @@ namespace FeedbackHub.Domain.Services.Implementations
             using (TransactionScope tx = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
             {
                 var attachment = await _attachmentRepo.FindAsync(a => a.AttachmentIdentifier.Equals(identifier)) ?? throw new ItemNotFoundException("Attachment not found");
-                await _ticketAccessService.EnsureCanAccessAsync(userId, attachment.FeedbackId);
+                var viewer = await _ticketAccessService.EnsureCanAccessAsync(userId, attachment.FeedbackId);
+                if (!AttachmentRules.CanRemove(attachment.CreatedBy, userId, viewer.IsAdmin))
+                    throw new UnauthorisedException("Only the person who attached this file, or an admin, can remove it.");
 
+                attachment.Feedback.RecordAttachmentRemoved(attachment.DisplayName, userId);
                 await _attachmentRepo.DeleteAsync(attachment);
 
                 await _fileHelper.DeleteFileAsync(_feedbackPath, attachment.AttachmentIdentifier);

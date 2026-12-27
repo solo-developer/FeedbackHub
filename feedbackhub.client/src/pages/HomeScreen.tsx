@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../utils/HttpMiddleware';
-import { useToast } from '../contexts/ToastContext';
-import { isSuccess, parseMessage, parseData, parseResponseType } from '../utils/HttpResponseParser';
+import { describeSignInError } from '../utils/describeSignInError';
+import { isSuccess, parseMessage, parseData } from '../utils/HttpResponseParser';
 import { LoginResponseDto } from '../types/account/LoginResponseDto';
 import { useAuth } from "../contexts/AuthContext";
 import { jwtDecode } from 'jwt-decode';
@@ -14,7 +14,6 @@ const HomeScreenPage: React.FC = () => {
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
-  const { showToast } = useToast();
   const navigate = useNavigate();
   const { setAuthState } = useAuth();
 
@@ -45,15 +44,12 @@ const HomeScreenPage: React.FC = () => {
         navigate('/');
       }
       else {
-        showToast(parseMessage(response), parseResponseType(response), {
-          autoClose: 3000,
-          draggable: true
-        });
+        setError(parseMessage(response));
       }
 
     } catch (err) {
       // Handle error response
-      setError('Invalid username or password.');
+      setError(describeSignInError(err, 'Logging in failed. Please try again.'));
       console.error('Login error:', err);
     } finally {
       setIsLoading(false);
@@ -70,7 +66,10 @@ const HomeScreenPage: React.FC = () => {
           <input id="login-email" type="email" autoComplete="username" required className="form-control form-control-lg" value={username} onChange={(e) => setUsername(e.target.value)} />
         </div>
         <div>
-          <label className="form-label" htmlFor="login-password">Password</label>
+          <div className="d-flex justify-content-between">
+            <label className="form-label" htmlFor="login-password">Password</label>
+            <Link className="fh-forgot" to="/forgot-password">Forgot password?</Link>
+          </div>
           <input id="login-password" type="password" autoComplete="current-password" required className="form-control form-control-lg" value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
         <button type="submit" className="btn btn-primary btn-lg" disabled={isLoading}>{isLoading ? 'Logging in...' : 'Log in'}</button>

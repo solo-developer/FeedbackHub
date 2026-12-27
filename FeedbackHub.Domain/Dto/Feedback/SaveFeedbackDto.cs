@@ -14,6 +14,24 @@ namespace FeedbackHub.Domain.Dto
         public List<IFormFile> Attachments { get; set; } = new();
     }
 
+    /// <summary>A ticket an admin enters for a client user, for instance after a phone call.</summary>
+    public class SaveClientFeedbackDto : SaveFeedbackDto
+    {
+        public int UserId { get; set; }
+        public int ApplicationId { get; set; }
+    }
+
+    /// <summary>A client user and an application they can raise tickets for.</summary>
+    public class TicketRaiserDto
+    {
+        public int UserId { get; set; }
+        public string User { get; set; } = string.Empty;
+        public int ClientId { get; set; }
+        public string Client { get; set; } = string.Empty;
+        public int ApplicationId { get; set; }
+        public string Application { get; set; } = string.Empty;
+    }
+
     public class FeedbackUpdateDto
     {
         public int Id { get; set; }
@@ -22,6 +40,9 @@ namespace FeedbackHub.Domain.Dto
         public TicketStatus Status { get; set; }
         public TicketPriority Priority { get; set; }
         public string Description { get; set; }
+
+        /// <summary>The version the user was editing. Saving is refused if the ticket has changed since.</summary>
+        public int Version { get; set; }
 
         // Used for admins only; ignored when a client saves.
         public int? AssignedToId { get; set; }

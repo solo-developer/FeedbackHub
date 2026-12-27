@@ -65,6 +65,7 @@ const DashboardSummary: React.FC<DashboardSummaryProps> = ({ title = 'Dashboard'
           {summary.UnassignedCount != null && summary.OverdueCount != null && (
             <div className="fh-attention">
               <Link to={`/admin/feedbacks?overdue=1${ofClient}`} className={summary.OverdueCount ? '' : 'clear'}>{summary.OverdueCount ? `${tickets(summary.OverdueCount)} overdue` : 'Nothing overdue'}</Link>
+              {!!summary.DueSoonCount && <Link to={`/admin/feedbacks?dueSoon=1${ofClient}`}>{tickets(summary.DueSoonCount)} due today or tomorrow</Link>}
               <Link to={`/admin/feedbacks?status=1&assignee=none${ofClient}`} className={summary.UnassignedCount ? '' : 'clear'}>{summary.UnassignedCount ? `${tickets(summary.UnassignedCount)} open without an assignee` : 'Every open ticket has an assignee'}</Link>
             </div>
           )}

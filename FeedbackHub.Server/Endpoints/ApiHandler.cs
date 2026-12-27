@@ -18,6 +18,10 @@ namespace FeedbackHub.Server.Endpoints
                     return ApiResponse.Success(result.ToString());
                 return ApiResponse.Success(result);
             }
+            catch (ConflictException ex)
+            {
+                return ApiResponse.Info(ex.Message, new { IsConflict = true });
+            }
             catch (CustomException ex)
             {
                 return ApiResponse.Info(ex.Message);

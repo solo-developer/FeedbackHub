@@ -4,29 +4,24 @@ import { isSuccess, parseMessage, parseResponseType } from "../utils/HttpRespons
 
 
 
-export const downloadAttachment = async (identifier : string, displayName : string): Promise<any> => {
+export const getAttachmentFileAsync = async (identifier: string): Promise<ServiceResponseType<Blob>> => {
     try {
         const response = await api.get(`/attachments/${identifier}/download`, { responseType: 'blob' });
-
-        if (true) {         
-
-              const url = window.URL.createObjectURL(response.data);
-                const link = document.createElement('a');
-                link.href = url;
-                link.setAttribute('download', displayName);
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-
-        }
-        else {
-            return { Success: false, ResponseType: parseResponseType(response), Message: parseMessage(response) } ;
-        }
+        return { Success: true, Data: response.data } as ServiceResponseType<Blob>;
     } catch (err) {
-        return { Success: false, Message: 'Failed to download attachments', ResponseType: 'error' };
+        return { Success: false, Message: 'The file could not be loaded. It may have been removed.', ResponseType: 'error' };
     }
 };
 
+export const saveFile = (file: Blob, name: string) => {
+    const link = document.createElement('a');
+    link.href = window.URL.createObjectURL(file);
+    link.setAttribute('download', name);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(link.href);
+};
 
 export const deleteAttachmentAsync = async (identifier: string): Promise<ServiceResponseType<any>> => {
     try {

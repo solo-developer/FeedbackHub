@@ -1,4 +1,5 @@
 import { faL } from '@fortawesome/free-solid-svg-icons';
+import { FeedbackBulkUpdateDto, FeedbackBulkUpdateResultDto } from '../types/feedback/FeedbackBulkUpdateDto';
 import { BoardFeedbackDto } from '../types/feedback/BoardFeedbackDto';
 import { FilterOption } from '../types/feedback/DateFilterRange';
 import { FeedbackAttachmentDto } from '../types/feedback/FeedbackAttachmentDto';
@@ -10,6 +11,7 @@ import { FeedbackLinkDto } from '../types/feedback/FeedbackLinkDto';
 import { FeedbackRevisionDto } from '../types/feedback/FeedbackRevisionDto';
 import { FeedbackStatusUpdateDto } from '../types/feedback/FeedbackStatusUpdateDto';
 import { FeedbackUpdateDto } from '../types/feedback/FeedbackUpdateDto';
+import { TicketRaiserDto } from '../types/feedback/TicketRaiserDto';
 import { LinkFeedbackDto, UnlinkFeedbackDto } from '../types/feedback/UnlinkFeedbackDto';
 import { GenericDropdownDto } from '../types/GenericDropdownDto';
 import { PaginatedDataResponseDto } from '../types/PaginatedDataResponseDto';
@@ -17,15 +19,16 @@ import { ServiceResponseType } from '../types/ServiceResponseType';
 import api from '../utils/HttpMiddleware';
 import { isSuccess, parseMessage, parseData, parseResponseType } from '../utils/HttpResponseParser';
 
-export const saveNewFeedbackAsync = async (dto: FormData): Promise<ServiceResponseType<any>> => {
+/** Raises a ticket and returns its id. Admins raise it for a client user. */
+export const saveNewFeedbackAsync = async (dto: FormData, isForClient = false): Promise<ServiceResponseType<number>> => {
     try {
-        const response = await api.post('/feedback/new', dto);
+        const response = await api.post(isForClient ? '/admin/feedback/new' : '/feedback/new', dto);
 
         if (isSuccess(response)) {
-            return { Success: true } as ServiceResponseType<any>;
+            return { Success: true, Data: parseData<number>(response) } as ServiceResponseType<number>;
         }
         else {
-            return { Success: false, ResponseType: parseResponseType(response), Message: parseMessage(response) } as ServiceResponseType<any>;
+            return { Success: false, ResponseType: parseResponseType(response), Message: parseMessage(response) } as ServiceResponseType<number>;
         }
     } catch (err) {
         return { Success: false, Message: 'Failed to save feedback', ResponseType: 'error' };
@@ -110,7 +113,7 @@ export const updateFeedbackAsync = async (dto: FeedbackUpdateDto): Promise<Servi
             return { Success: true } as ServiceResponseType<any>;
         }
         else {
-            return { Success: false, ResponseType: parseResponseType(response), Message: parseMessage(response) } as ServiceResponseType<any>;
+            return { Success: false, ResponseType: parseResponseType(response), Message: parseMessage(response), Data: parseData<any>(response) } as ServiceResponseType<any>;
         }
     } catch (err) {
         return { Success: false, Message: 'Failed to update feedback', ResponseType: 'error' };
@@ -242,6 +245,30 @@ export const getRevisionsByFeedbackIdAsync = async (feedbackId : number): Promis
 };
 
 
+/** Whom an admin can raise tickets for. */
+export const getTicketRaisersAsync = async (): Promise<ServiceResponseType<TicketRaiserDto[]>> => {
+    try {
+        const response = await api.get('/admin/feedback/raisers');
+        return isSuccess(response)
+            ? { Success: true, Data: parseData<TicketRaiserDto[]>(response) } as ServiceResponseType<TicketRaiserDto[]>
+            : { Success: false, ResponseType: parseResponseType(response), Message: parseMessage(response) } as ServiceResponseType<TicketRaiserDto[]>;
+    } catch {
+        return { Success: false, Message: 'Failed to get clients', ResponseType: 'error' };
+    }
+};
+
+/** Makes the same changes to several tickets. */
+export const bulkUpdateAsync = async (dto: FeedbackBulkUpdateDto): Promise<ServiceResponseType<FeedbackBulkUpdateResultDto>> => {
+    try {
+        const response = await api.post('/feedbacks/bulk-update', dto);
+        return isSuccess(response)
+            ? { Success: true, Data: parseData<FeedbackBulkUpdateResultDto>(response) } as ServiceResponseType<FeedbackBulkUpdateResultDto>
+            : { Success: false, ResponseType: parseResponseType(response), Message: parseMessage(response) } as ServiceResponseType<FeedbackBulkUpdateResultDto>;
+    } catch {
+        return { Success: false, Message: 'Failed to update the tickets', ResponseType: 'error' };
+    }
+};
+
 export const updateStatusAsync = async (dto: FeedbackStatusUpdateDto): Promise<ServiceResponseType<any>> => {
     try {
         const response = await api.patch('/feedback/status', dto);
@@ -250,7 +277,7 @@ export const updateStatusAsync = async (dto: FeedbackStatusUpdateDto): Promise<S
             return { Success: true } as ServiceResponseType<any>;
         }
         else {
-            return { Success: false, ResponseType: parseResponseType(response), Message: parseMessage(response) } as ServiceResponseType<any>;
+            return { Success: false, ResponseType: parseResponseType(response), Message: parseMessage(response), Data: parseData<any>(response) } as ServiceResponseType<any>;
         }
     } catch (err) {
         return { Success: false, Message: 'Failed to update status', ResponseType: 'error' };

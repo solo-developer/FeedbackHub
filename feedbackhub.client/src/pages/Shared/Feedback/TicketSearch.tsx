@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PagePanel from '../../../components/PagePanel';
 import GenericTable from '../../../components/GenericTable';
+import BulkTicketActions from '../../../components/BulkTicketActions';
 import TicketSearchBox from '../../../components/TicketSearchBox';
 import { adminTicketColumns, clientTicketColumns } from '../../../components/ticketColumns';
 import { useToast } from '../../../contexts/ToastContext';
@@ -74,7 +75,7 @@ const TicketSearchPage: React.FC<TicketSearchPageProps> = ({ isAdmin = false, ap
       { key: 'client', label: 'Client', values: named(options.clients) },
       { key: 'application', label: 'Application', values: named(options.applications) },
       { key: 'due', label: 'Due date', values: DUE_DATES },
-      { key: 'is', label: 'Overdue', values: [{ value: 'overdue', label: 'Overdue' }] },
+      { key: 'is', label: 'Overdue or due soon', values: [{ value: 'overdue', label: 'Overdue' }, { value: 'due-soon', label: 'Due today or tomorrow' }] },
     ] : []),
     { key: 'raised-by', label: 'Raised by', values: isAdmin ? named(options.users) : [ME] },
     { key: 'raised', label: 'Raised date', values: PAST_DATES },
@@ -92,6 +93,7 @@ const TicketSearchPage: React.FC<TicketSearchPageProps> = ({ isAdmin = false, ap
       setError(response.Success ? undefined : response.Message);
       setData(response.Success ? response.Data.Data : []);
       setTotalCount(response.Success ? response.Data.TotalCount : 0);
+      if (response.Success) filters.leaveEmptyPage(response.Data);
     };
     load();
   }, [filters.key, searchCount, isAdmin, applicationId]);
@@ -115,7 +117,7 @@ const TicketSearchPage: React.FC<TicketSearchPageProps> = ({ isAdmin = false, ap
           <>
             <TicketSearchBox value={query} fields={fields} error={error} onSearch={search} />
             <div className="fh-query-help fh-sub">
-              <span>Use a comma for any of several values (<code>priority:high,critical</code>), <code>-</code> to exclude (<code>-status:closed</code>), and <code>OR</code> with brackets to combine.</span>
+              <span>Words are looked for in titles, descriptions and comments. Use a comma for any of several values (<code>priority:high,critical</code>), <code>-</code> to exclude (<code>-status:closed</code>), and <code>OR</code> with brackets to combine.</span>
               <div className="fh-tags">
                 {(isAdmin ? ADMIN_EXAMPLES : CLIENT_EXAMPLES).map(example => (
                   <button type="button" key={example.query} title={example.query} onClick={() => search(example.query)}>{example.label}</button>
@@ -127,6 +129,10 @@ const TicketSearchPage: React.FC<TicketSearchPageProps> = ({ isAdmin = false, ap
         columns={(isAdmin ? adminTicketColumns : clientTicketColumns) as any}
         data={data}
         isLoading={isLoading}
+        getRowId={(row: any) => row.Id}
+        renderSelectionActions={isAdmin ? (ids, clear) => (
+          <BulkTicketActions ids={ids as number[]} assignees={options.assignees} onClear={clear} onUpdated={() => setSearchCount(count => count + 1)} />
+        ) : undefined}
         onRowClick={(row: any) => navigate(`/feedback/${row.Id}`)}
         enablePagination
         paginationType="server"

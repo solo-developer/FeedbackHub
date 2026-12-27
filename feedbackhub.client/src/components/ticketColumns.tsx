@@ -36,7 +36,7 @@ export const adminTicketColumns = [
       : <span className="text-secondary">Unassigned</span>,
     exportValue: (row: any) => row.AssignedTo ?? 'Unassigned',
   },
-  { id: 'DueDate', header: 'Due', cell: ({ row }: any) => <DueDateLabel dueDate={row.original.DueDate} isOverdue={row.original.IsOverdue} />, exportValue: (row: any) => row.DueDate ?? '' },
+  { id: 'DueDate', header: 'Due', cell: ({ row }: any) => <DueDateLabel dueDate={row.original.DueDate} isOverdue={row.original.IsOverdue} isDueSoon={row.original.IsDueSoon} />, exportValue: (row: any) => row.DueDate ?? '' },
   {
     id: 'Raised',
     header: 'Raised',

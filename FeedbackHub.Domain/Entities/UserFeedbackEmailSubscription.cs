@@ -56,7 +56,7 @@ namespace FeedbackHub.Domain.Entities
             }
 
 
-            foreach (var triggerState in triggerStates)
+            foreach (var triggerState in triggerStates.Distinct())
             {
                 this.TriggerStates.Add(new UserNotificationTriggerState(this.UserId, triggerState));
             }

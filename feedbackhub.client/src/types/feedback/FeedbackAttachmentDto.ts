@@ -5,4 +5,5 @@ export interface FeedbackAttachmentDto{
     AttachmentIdentifier : string;
     EnteredBy : string;
     EnteredDate : Date;
+    CanRemove : boolean;
 }

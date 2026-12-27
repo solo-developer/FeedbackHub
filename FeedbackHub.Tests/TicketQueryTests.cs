@@ -39,6 +39,36 @@ namespace FeedbackHub.Tests
             return ticket;
         }
 
+        private static Feedback DiscussedTicket()
+        {
+            var ticket = new Feedback(1, 1, 100, TicketPriority.Medium, "Title", "<p>The <b>in</b>voice total is&nbsp;wrong</p><p>Page 2</p>") { TicketId = 42 };
+            ticket.AddComment("Happens on Safari", 1);
+            ticket.AddComment("Caused by Contoso", 7, isInternal: true);
+            return ticket;
+        }
+
+        [Theory]
+        [InlineData("invoice", true)] // bold letters do not split a word
+        [InlineData("\"is wrong page 2\"", true)]
+        [InlineData("\"<p>\"", false)] // formatting is not text
+        [InlineData("SAFARI", true)]
+        [InlineData("invoice safari", true)] // words may be in different places
+        [InlineData("-safari", false)]
+        [InlineData("chrome", false)]
+        public void Words_are_also_looked_for_in_the_description_and_comments(string query, bool expected)
+        {
+            Assert.Equal(expected, Matches(query, DiscussedTicket()));
+            Assert.Equal(expected, Matches(query, DiscussedTicket(), ClientUser));
+        }
+
+        [Fact]
+        public void Only_admins_find_text_in_internal_notes()
+        {
+            Assert.True(Matches("contoso", DiscussedTicket()));
+            Assert.False(Matches("contoso", DiscussedTicket(), ClientUser));
+            Assert.True(Matches("-contoso", DiscussedTicket(), ClientUser));
+        }
+
         private static bool Matches(string? query, Feedback? ticket = null, TicketViewer? viewer = null) =>
             TicketQuery.Parse(query, viewer ?? Admin, Today).Compile()(ticket ?? Ticket);
 
@@ -65,6 +95,8 @@ namespace FeedbackHub.Tests
         [InlineData("assignee:\"Niroj Dahal\"", true)]
         [InlineData("assignee:none", false)]
         [InlineData("is:overdue", true)]
+        [InlineData("is:due-soon", false)]
+        [InlineData("is:\"due soon\"", false)]
         public void Filters_match_their_field(string? query, bool expected) => Assert.Equal(expected, Matches(query));
 
         [Theory]
@@ -160,7 +192,16 @@ namespace FeedbackHub.Tests
         public void The_longest_allowed_searches_still_work()
         {
             Assert.Throws<InvalidValueException>(() => Matches(new string('(', TicketQuery.MaxLength)));
-            Assert.True(Matches(string.Join(" ", Enumerable.Repeat("a", TicketQuery.MaxLength / 2))));
+            Assert.True(Matches(string.Join(" ", Enumerable.Repeat("a", TicketQuery.MaxWords))));
+            Assert.True(Matches(string.Join(" ", Enumerable.Repeat("is:overdue", TicketQuery.MaxLength / 11))));
+        }
+
+        [Fact]
+        public void Many_words_must_be_quoted()
+        {
+            var words = string.Join(" ", Enumerable.Repeat("a", TicketQuery.MaxWords + 1));
+            Assert.Contains("in quotes", Assert.Throws<InvalidValueException>(() => Matches(words)).Message);
+            Assert.False(Matches($"\"{words}\""));
         }
     }
 }

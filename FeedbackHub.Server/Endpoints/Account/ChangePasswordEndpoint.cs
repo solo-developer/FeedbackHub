@@ -5,11 +5,12 @@ using FeedbackHub.Domain.Exceptions;
 using FeedbackHub.Domain.Services.Interface;
 using FeedbackHub.Server.Extensions;
 using FeedbackHub.Server.Services;
-using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace FeedbackHub.Server.Endpoints.Account
 {
+    [Authorize]
     public class ChangePasswordEndpoint : EndpointBaseAsync.WithRequest<ChangePasswordDto>
         .WithResult<IActionResult>
     {

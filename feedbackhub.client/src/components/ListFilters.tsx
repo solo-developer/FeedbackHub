@@ -23,7 +23,7 @@ const SearchBox: React.FC<{ value: string; onChange: (value: string) => void }> 
     return () => clearTimeout(timer);
   }, [text]);
 
-  return <input type="search" className="form-control" aria-label="Search" placeholder="Ticket number or title" value={text} onChange={e => setText(e.target.value)} />;
+  return <input type="search" className="form-control" aria-label="Search" placeholder="Ticket number or text" value={text} onChange={e => setText(e.target.value)} />;
 };
 
 const describe = (field: FilterField, value: string) => {

@@ -9,10 +9,10 @@ namespace FeedbackHub.Server.Endpoints.Account
     [Authorize(Roles = Constants.ADMIN_ROLE)]
     public class ResetPasswordEndpoint : EndpointBaseAsync.WithRequest<int>.WithResult<IActionResult>
     {
-        private readonly IUserService _userService;
-        public ResetPasswordEndpoint(IUserService userService)
+        private readonly IPasswordResetService _passwordResetService;
+        public ResetPasswordEndpoint(IPasswordResetService passwordResetService)
         {
-            _userService = userService;
+            _passwordResetService = passwordResetService;
         }
 
         [HttpPatch("/users/{userId}/reset-password")]
@@ -20,9 +20,9 @@ namespace FeedbackHub.Server.Endpoints.Account
         {
             return ApiHandler.HandleAsync(async () =>
             {
-                await _userService.ResetPasswordAsync(userId);
-                return "User password reset successfully";
-            }, "Failed to reset user password");
+                await _passwordResetService.SendLinkAsync(userId);
+                return "Password reset link sent";
+            }, "Failed to send the password reset link. Please check the email configuration.");
         }
 
     }

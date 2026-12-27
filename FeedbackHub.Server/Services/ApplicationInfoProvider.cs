@@ -5,26 +5,31 @@ namespace FeedbackHub.Server.Services
     public class ApplicationInfoProvider : IApplicationInfoProvider
     {
         private readonly IHttpContextAccessor _httpContextAccessor;
+        private readonly IWebHostEnvironment _environment;
+        private readonly string? _configuredUrl;
 
-        public ApplicationInfoProvider(IHttpContextAccessor httpContextAccessor)
+        public ApplicationInfoProvider(IHttpContextAccessor httpContextAccessor, IConfiguration configuration, IWebHostEnvironment environment)
         {
             _httpContextAccessor = httpContextAccessor;
+            _environment = environment;
+            _configuredUrl = configuration["SiteUrl"]?.TrimEnd('/');
         }
 
         public async Task<string> GetLoginPageUrl()
         {
-            var request = _httpContextAccessor.HttpContext?.Request;
-            if (request == null) return string.Empty;
-
-            return $"{request.Scheme}://{request.Host}/login";
+            var siteUrl = await GetSiteUrl();
+            return siteUrl == string.Empty ? string.Empty : $"{siteUrl}/login";
         }
 
-        public async Task<string> GetSiteUrl()
+        public Task<string> GetSiteUrl()
         {
-            var request = _httpContextAccessor.HttpContext?.Request;
-            if (request == null) return string.Empty;
+            if (!string.IsNullOrEmpty(_configuredUrl)) return Task.FromResult(_configuredUrl);
 
-            return $"{request.Scheme}://{request.Host}";
+            var request = _httpContextAccessor.HttpContext?.Request;
+            return Task.FromResult(request == null ? string.Empty : $"{request.Scheme}://{request.Host}");
         }
+
+        public async Task<string?> GetTrustedSiteUrl() =>
+            string.IsNullOrEmpty(_configuredUrl) && !_environment.IsDevelopment() ? null : await GetSiteUrl();
     }
 }

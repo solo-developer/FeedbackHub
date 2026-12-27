@@ -58,7 +58,11 @@ namespace FeedbackHub.Server.Endpoints.Attachment
         { ".xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
         { ".png", "image/png" },
         { ".jpg", "image/jpeg" },
-        { ".jpeg", "image/jpeg" }
+        { ".jpeg", "image/jpeg" },
+        { ".jfif", "image/jpeg" },
+        { ".gif", "image/gif" },
+        { ".webp", "image/webp" },
+        { ".bmp", "image/bmp" }
         // Add more as needed
     };
 

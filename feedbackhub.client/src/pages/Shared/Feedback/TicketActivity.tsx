@@ -15,7 +15,7 @@ interface TicketActivityProps {
   canAddInternalNote: boolean;
   feedbackTypes: FeedbackTypeDto[];
   /** Changing this reloads the timeline. */
-  reloadKey: number;
+  reloadKey: string;
 }
 
 type Entry = { at: string; by: string; comment?: FeedbackCommentDto; revision?: FeedbackRevisionDto };
@@ -24,6 +24,7 @@ const Change: React.FC<{ field: FeedbackChangedFieldDto; feedbackTypes: Feedback
   const { FieldName: name, OldValue: oldValue, NewValue: newValue } = field;
 
   if (name === 'LinkedTicket') return <>{newValue ? `Linked ${newValue}` : `Unlinked ${oldValue}`}</>;
+  if (name === 'Attachment') return <>{newValue ? `Attached ${newValue}` : `Removed the file ${oldValue}`}</>;
   if (name === 'Description') return <>Updated the description</>;
   if (name === 'Status') {
     const badge = (value?: string) => {

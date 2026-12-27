@@ -10,8 +10,6 @@ using FeedbackHub.Domain.Templating;
 using FeedbackHub.Domain.ValueObjects;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.VisualBasic.FileIO;
-using System.Reflection.Emit;
 using System.Transactions;
 
 namespace FeedbackHub.Domain.Services.Implementations
@@ -188,6 +186,7 @@ namespace FeedbackHub.Domain.Services.Implementations
                 Client = a.RegistrationRequest == null ? string.Empty : a.RegistrationRequest.Client.Name,
                 ClientId = a.RegistrationRequest == null ? null : a.RegistrationRequest.ClientId,
                 IsDeleted = a.IsDeleted,
+                IsClientDisabled = a.RegistrationRequest != null && !a.RegistrationRequest.Client.IsEnabled,
                 Applications = a.AllowedApplications.Select(b => new ApplicationDto
                 {
                     Id = b.ApplicationId,
@@ -225,37 +224,6 @@ namespace FeedbackHub.Domain.Services.Implementations
             };
 
             return userProfile;
-        }
-
-        public async Task ResetPasswordAsync(int id)
-        {
-            var newPassword = PasswordGenerator.GeneratePassword();
-            var user = await _userRepo.GetByIdAsync(id) ?? throw new ItemNotFoundException("User not found.");
-            using (TransactionScope tx = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
-            {
-
-                user.ChangePassword(newPassword);
-                await _userRepo.UpdateAsync(user, id);
-                await EndSessionsAsync(user.ApplicationUser);
-                tx.Complete();
-            }
-
-            var emailData = new SystemGeneratedPasswordResetDto
-            {
-                FullName = user.FullName,
-                Email = Email.Create(user.ApplicationUser.Email),
-                Password = newPassword
-            };
-            var (subject, body) = await _emailContentComposerService.ComposeAsync(TemplateType.PasswordReset, emailData);
-
-            _emailSenderService.SendEmailAsync(new EmailMessageDto
-            {
-                Body = body,
-                Subject = subject,
-                IsHtml = true,
-                To = new List<string> { user.ApplicationUser.Email }
-            });
-
         }
 
         // Without this, someone holding an old refresh token could stay signed in after a password change.

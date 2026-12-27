@@ -1,4 +1,5 @@
 ﻿using Ardalis.ApiEndpoints;
+using FeedbackHub.Domain;
 using FeedbackHub.Domain.Entities;
 using FeedbackHub.Domain.Exceptions;
 using FeedbackHub.Domain.Services.Interface;
@@ -8,13 +9,18 @@ using FeedbackHub.Server.Services;
 using FeedbackHub.Server.ViewModels.Account;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Serilog;
 using Swashbuckle.AspNetCore.Annotations;
 
 namespace FeedbackHub.Server.Endpoints.Account
 {
+    [EnableRateLimiting(Program.SignInRateLimit)]
     public class LoginEndpoint : EndpointBaseAsync.WithRequest<LoginRequestViewModel>.WithResult<IActionResult>
     {
+        // The same for an unknown email, a wrong password and a paused account.
+        private static readonly string LoginFailed = $"The email or password is incorrect. After {Constants.MAX_FAILED_LOGINS} failed attempts, logging in is paused for {Constants.LOGIN_PAUSE_MINUTES} minutes.";
+
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly IUserService _userService;
         private readonly IAuthTokenService _authTokenService;
@@ -40,17 +46,17 @@ namespace FeedbackHub.Server.Endpoints.Account
             {
                 if (ModelState.IsValid)
                 {
-                    ApplicationUser user = await _userManager.FindByEmailAsync(request.Username) ?? throw new ItemNotFoundException("Email is invalid.");
-                    var userDetail =await _userService.GetUserDetailByAspUserIdAsync(user.Id);
-
-                    if (userDetail.IsDeleted)
+                    var user = await _userManager.FindByEmailAsync(request.Username ?? string.Empty);
+                    if (!await IsPasswordCorrectAsync(user, request.Password ?? string.Empty))
                     {
-                        return ApiResponse.Error("User is disabled");
+                        return ApiResponse.Error(LoginFailed);
                     }
 
-                    if (await _userManager.CheckPasswordAsync(user, request.Password) == false)
+                    // Only said once the password is right, so it does not tell others who has an account.
+                    var userDetail = await _userService.GetUserDetailByAspUserIdAsync(user!.Id);
+                    if (!userDetail.CanSignIn)
                     {
-                        return ApiResponse.Error("Username/password is incorrect.");
+                        return ApiResponse.Error("Your account is disabled. Please contact your administrator.");
                     }
 
                     return ApiResponse.Success(await _authTokenService.IssueAsync(user));
@@ -62,9 +68,27 @@ namespace FeedbackHub.Server.Endpoints.Account
             }
             catch (Exception ex)
             {
-                Log.Error("Failed to login", ex);
+                Log.Error(ex, "Failed to login");
             }
             return ApiResponse.Error("Failed to Login");
+        }
+
+        private async Task<bool> IsPasswordCorrectAsync(ApplicationUser? user, string password)
+        {
+            if (user is null)
+            {
+                // Takes as long as checking a real password, so the time does not tell either.
+                _userManager.PasswordHasher.HashPassword(new ApplicationUser(), password);
+                return false;
+            }
+            if (await _userManager.IsLockedOutAsync(user)) return false;
+            if (!await _userManager.CheckPasswordAsync(user, password))
+            {
+                await _userManager.AccessFailedAsync(user);
+                return false;
+            }
+            await _userManager.ResetAccessFailedCountAsync(user);
+            return true;
         }
     }
 }

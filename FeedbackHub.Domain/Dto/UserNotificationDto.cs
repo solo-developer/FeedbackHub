@@ -10,5 +10,13 @@ namespace FeedbackHub.Domain.Dto
 
         public List<int> FeedbackTypeIds { get; set; } = new();
 
+        /// <summary>What applies until the user saves their own choice, so that nobody misses news about their tickets.</summary>
+        public static UserNotificationDto EverythingOn(List<int> feedbackTypeIds) => new()
+        {
+            NotifyOnCommentMade = true,
+            NotifyOnStatusChange = true,
+            TriggerStates = Enum.GetValues<NotificationTriggerStateLevel>().ToList(),
+            FeedbackTypeIds = feedbackTypeIds
+        };
     }
 }

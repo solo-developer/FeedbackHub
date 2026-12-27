@@ -13,7 +13,7 @@ const FeedbackCard: React.FC<{ feedback: BoardFeedbackDetailDto }> = ({ feedback
     <p>{feedback.Title}</p>
     <div className="fh-card-foot">
       <PriorityBadge priority={feedback.Priority} />
-      <DueDateLabel dueDate={feedback.DueDate} isOverdue={feedback.IsOverdue} />
+      <DueDateLabel dueDate={feedback.DueDate} isOverdue={feedback.IsOverdue} isDueSoon={feedback.IsDueSoon} />
     </div>
     <div className="d-flex justify-content-between align-items-center gap-2 mt-1 fh-sub">
       <span>{feedback.RaisedBy}, {timeAgo(feedback.RaisedDate.toString())}</span>

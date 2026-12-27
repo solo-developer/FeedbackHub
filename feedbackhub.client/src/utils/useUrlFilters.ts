@@ -18,7 +18,15 @@ export const useUrlFilters = () => {
 
   const clear = () => setParams({}, { replace: true });
 
-  return { text, number, update, clear, page: number('page') ?? 1, pageSize: number('size') ?? 10, key: params.toString() };
+  const page = number('page') ?? 1;
+  const pageSize = number('size') ?? 10;
+
+  /** Goes to the last page that has rows, for when the rows of the current one no longer match. */
+  const leaveEmptyPage = ({ Data, TotalCount }: { Data: unknown[]; TotalCount: number }) => {
+    if (Data.length === 0 && TotalCount > 0) update({ page: Math.ceil(TotalCount / pageSize) });
+  };
+
+  return { text, number, update, clear, leaveEmptyPage, page, pageSize, key: params.toString() };
 };
 
 export type UrlFilters = ReturnType<typeof useUrlFilters>;

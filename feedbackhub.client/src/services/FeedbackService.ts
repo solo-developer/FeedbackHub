@@ -1,4 +1,5 @@
 import { faL } from '@fortawesome/free-solid-svg-icons';
+import { FeedbackBulkUpdateDto, FeedbackBulkUpdateResultDto } from '../types/feedback/FeedbackBulkUpdateDto';
 import { BoardFeedbackDto } from '../types/feedback/BoardFeedbackDto';
 import { FilterOption } from '../types/feedback/DateFilterRange';
 import { FeedbackAttachmentDto } from '../types/feedback/FeedbackAttachmentDto';
@@ -242,6 +243,18 @@ export const getRevisionsByFeedbackIdAsync = async (feedbackId : number): Promis
     }
 };
 
+
+/** Makes the same changes to several tickets. */
+export const bulkUpdateAsync = async (dto: FeedbackBulkUpdateDto): Promise<ServiceResponseType<FeedbackBulkUpdateResultDto>> => {
+    try {
+        const response = await api.post('/feedbacks/bulk-update', dto);
+        return isSuccess(response)
+            ? { Success: true, Data: parseData<FeedbackBulkUpdateResultDto>(response) } as ServiceResponseType<FeedbackBulkUpdateResultDto>
+            : { Success: false, ResponseType: parseResponseType(response), Message: parseMessage(response) } as ServiceResponseType<FeedbackBulkUpdateResultDto>;
+    } catch {
+        return { Success: false, Message: 'Failed to update the tickets', ResponseType: 'error' };
+    }
+};
 
 export const updateStatusAsync = async (dto: FeedbackStatusUpdateDto): Promise<ServiceResponseType<any>> => {
     try {

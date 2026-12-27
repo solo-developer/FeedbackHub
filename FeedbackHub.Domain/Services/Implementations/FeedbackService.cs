@@ -277,10 +277,70 @@ namespace FeedbackHub.Domain.Services.Implementations
             if (assignedToId == null) return null;
 
             var admins = await _ticketAccessService.GetActiveAdminsAsync();
-            var clientId = ticket.User.RegistrationRequest.ClientId;
-            if (!admins.Any(a => a.UserId == assignedToId && a.CanSee(clientId, ticket.ApplicationId)))
+            if (!CanBeAssigned(ticket, admins.FirstOrDefault(a => a.UserId == assignedToId)))
                 throw new InvalidValueException("The selected assignee does not have access to this ticket.");
             return await _userRepo.GetByIdAsync(assignedToId.Value);
+        }
+
+        private static bool CanBeAssigned(Feedback ticket, TicketViewer? activeAdmin) =>
+            activeAdmin != null && activeAdmin.CanSee(ticket.User.RegistrationRequest.ClientId, ticket.ApplicationId);
+
+        public async Task<FeedbackBulkUpdateResultDto> BulkUpdateAsync(GenericDto<FeedbackBulkUpdateDto> dto)
+        {
+            var model = dto.Model;
+            var ids = model.Ids.Distinct().ToList();
+            if (ids.Count == 0) throw new InvalidValueException("Select at least one ticket.");
+            if (ids.Count > FeedbackBulkUpdateDto.MaxTickets) throw new InvalidValueException($"Select at most {FeedbackBulkUpdateDto.MaxTickets} tickets.");
+            if (model.Status == null && !model.ChangeAssignee && !model.ChangeDueDate) throw new InvalidValueException("Choose what to change.");
+
+            var viewer = await _ticketAccessService.GetViewerAsync(dto.LoggedInUserId);
+            if (!viewer.IsAdmin) throw new UnauthorisedException();
+
+            TicketViewer? newAssignee = null;
+            UserDetail? newAssigneeUser = null;
+            if (model.ChangeAssignee && model.AssignedToId.HasValue)
+            {
+                newAssignee = (await _ticketAccessService.GetActiveAdminsAsync()).FirstOrDefault(a => a.UserId == model.AssignedToId)
+                    ?? throw new InvalidValueException("The selected assignee is no longer available.");
+                newAssigneeUser = await _userRepo.GetByIdAsync(newAssignee.UserId);
+            }
+
+            var tickets = await _repo.GetQueryable().Where(a => ids.Contains(a.Id)).Where(viewer.CanView())
+                .Include(a => a.AssignedTo).Include(a => a.User).ThenInclude(a => a.RegistrationRequest).ToListAsync();
+            var result = new FeedbackBulkUpdateResultDto
+            {
+                Failures = ids.Except(tickets.Select(a => a.Id))
+                    .Select(a => new FeedbackBulkUpdateFailureDto { FeedbackId = a, Reason = "This ticket is no longer available." }).ToList()
+            };
+
+            var changed = new List<(Feedback Ticket, TicketStatus OldStatus, int? OldAssigneeId)>();
+            foreach (var ticket in tickets)
+            {
+                if (newAssignee != null && ticket.AssignedToId != newAssignee.UserId && !CanBeAssigned(ticket, newAssignee))
+                {
+                    result.Failures.Add(new FeedbackBulkUpdateFailureDto { FeedbackId = ticket.Id, TicketId = ticket.TicketId, Reason = $"{newAssigneeUser!.FullName} does not have access to this ticket." });
+                    continue;
+                }
+
+                result.UpdatedCount++;
+                var before = (ticket, ticket.Status, ticket.AssignedToId);
+                if (ticket.UpdateWorkflow(dto.LoggedInUserId, model.Status ?? ticket.Status, model.ChangeAssignee ? newAssigneeUser : ticket.AssignedTo, model.ChangeDueDate ? model.DueDate : ticket.DueDate))
+                    changed.Add(before);
+            }
+
+            using (TransactionScope tx = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
+            {
+                foreach (var (ticket, _, _) in changed) await SaveChangesAsync(ticket);
+                tx.Complete();
+            }
+
+            foreach (var (ticket, oldStatus, oldAssigneeId) in changed)
+            {
+                if (ticket.AssignedToId != oldAssigneeId)
+                    await _ticketNotificationService.AssignedAsync(ticket.Id, dto.LoggedInUserId);
+                await _ticketNotificationService.StatusChangedAsync(ticket.Id, dto.LoggedInUserId, oldStatus);
+            }
+            return result;
         }
 
         public async Task<List<GenericDropdownDto<int, string>>> GetAssigneeOptionsAsync(int? feedbackId, int userId)

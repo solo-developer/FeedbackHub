@@ -239,6 +239,12 @@ hr { border-color: var(--fh-line-strong); opacity: 1; }
 .fh-suggestions li:hover, .fh-suggestions li[aria-selected='true'] { background: var(--fh-blue-soft); }
 .fh-suggestions code, .fh-query-help code { color: var(--fh-muted); }
 .fh-query-help { order: 2; flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 1rem; }
+.fh-select { display: grid; place-items: center; width: 2.25rem; min-height: 2.25rem; margin: -0.35rem 0; cursor: pointer; }
+.fh-select .form-check-input { margin: 0; }
+.fh-select .form-check-input:indeterminate { background-color: var(--fh-blue); border-color: var(--fh-blue); }
+.fh-bulk { position: sticky; top: 4.5rem; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-bottom: 0.75rem; padding: 0.7rem 0.9rem; background: var(--fh-blue-soft); border-radius: 0.75rem; }
+@media (max-width: 767px) { .fh-bulk { position: static; } }
+.fh-bulk .form-select, .fh-bulk .form-control { width: auto; max-width: 13rem; }
 .fh-row-link { cursor: pointer; }
 .fh-row-link td:last-child { white-space: nowrap; }
 .fh-ticket-title { display: block; font-weight: 600; color: var(--fh-ink); max-width: 26rem; overflow-wrap: anywhere; }

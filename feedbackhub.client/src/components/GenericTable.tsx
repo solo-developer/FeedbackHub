@@ -48,6 +48,8 @@ interface GenericTableProps<T> {
   getRowId?: (row: T) => string | number;
   /** Adds a checkbox to each row; read the choice with getSelectedIds. */
   selectable?: boolean;
+  /** Adds a checkbox to each row, and shows this above the table while any are chosen. Rows that are no longer listed are left out. */
+  renderSelectionActions?: (ids: (string | number)[], clear: () => void) => React.ReactNode;
   onRowClick?: (row: T) => void;
 }
 
@@ -67,7 +69,8 @@ const GenericTable = forwardRef(<T extends object>(
     renderFilters,
     exportProps,
     onSortChange,
-    selectable = false,
+    renderSelectionActions,
+    selectable = !!renderSelectionActions,
     onRowClick,
     getRowId = (row: T) => {
       if (!(row as any)._internalId) {
@@ -80,6 +83,12 @@ const GenericTable = forwardRef(<T extends object>(
 ) => {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string | number>>(new Set());
+  const listedSelectedIds = selectable ? data.map(getRowId).filter(id => selectedIds.has(id)) : [];
+  const select = (ids: (string | number)[], isSelected: boolean) => {
+    const next = new Set(listedSelectedIds);
+    ids.forEach(id => { if (isSelected) next.add(id); else next.delete(id); });
+    setSelectedIds(next);
+  };
   const [globalFilter, setGlobalFilter] = useState('');
   // With server paging the page owns the position, so the table always shows what was fetched.
   const currentPageSize = pageSize;
@@ -99,53 +108,29 @@ const GenericTable = forwardRef(<T extends object>(
     ...(selectable ? [{
       id: '_select',
       header: ({ table }) => {
-        const allSelected = table.getRowModel().rows.every(row =>
-          selectedIds.has(getRowId(row.original))
-        );
-        const isIndeterminate =
-          !allSelected && table.getRowModel().rows.some(row =>
-            selectedIds.has(getRowId(row.original))
-          );
-
+        const ids = table.getRowModel().rows.map(row => getRowId(row.original));
+        const allSelected = ids.length > 0 && ids.every(id => selectedIds.has(id));
+        const someSelected = ids.some(id => selectedIds.has(id));
         return (
-          <input
-            type="checkbox"
-            checked={allSelected}
-            ref={el => {
-              if (el) el.indeterminate = isIndeterminate;
-            }}
-            onChange={e => {
-              const checked = e.target.checked;
-              const newSelectedIds = new Set(selectedIds);
-              table.getRowModel().rows.forEach(row => {
-                const id = getRowId(row.original);
-                if (checked) {
-                  newSelectedIds.add(id);
-                } else {
-                  newSelectedIds.delete(id);
-                }
-              });
-              setSelectedIds(newSelectedIds);
-            }}
-          />
+          <label className="fh-select">
+            <input
+              type="checkbox"
+              className="form-check-input"
+              aria-label="Select all on this page"
+              checked={allSelected}
+              disabled={ids.length === 0}
+              ref={el => { if (el) el.indeterminate = someSelected && !allSelected; }}
+              onChange={e => select(ids, e.target.checked)}
+            />
+          </label>
         );
       },
       cell: ({ row }) => {
         const id = getRowId(row.original);
         return (
-          <input
-            type="checkbox"
-            checked={selectedIds.has(id)}
-            onChange={e => {
-              const newSelectedIds = new Set(selectedIds);
-              if (e.target.checked) {
-                newSelectedIds.add(id);
-              } else {
-                newSelectedIds.delete(id);
-              }
-              setSelectedIds(newSelectedIds);
-            }}
-          />
+          <label className="fh-select">
+            <input type="checkbox" className="form-check-input" aria-label="Select this row" checked={selectedIds.has(id)} onChange={e => select([id], e.target.checked)} />
+          </label>
         );
       },
     } as ColumnDef<T, any>] : []),
@@ -188,7 +173,7 @@ const GenericTable = forwardRef(<T extends object>(
   }, [sorting, onSortChange]);
 
   useImperativeHandle(ref, () => ({
-    getSelectedIds: () => Array.from(selectedIds),
+    getSelectedIds: () => listedSelectedIds,
   }));
 
   const pagination = table.getState().pagination;
@@ -267,7 +252,7 @@ const GenericTable = forwardRef(<T extends object>(
 
   const handleRowClick = (e: React.MouseEvent, row: T) => {
     // Buttons and links inside the row keep their own action.
-    if (!(e.target as Element).closest('a, button, input, [role=button]')) onRowClick?.(row);
+    if (!(e.target as Element).closest('a, button, input, label, [role=button]')) onRowClick?.(row);
   };
 
   return (
@@ -290,6 +275,8 @@ const GenericTable = forwardRef(<T extends object>(
           )}
         </div>
       )}
+
+      {listedSelectedIds.length > 0 && renderSelectionActions?.(listedSelectedIds, () => setSelectedIds(new Set()))}
 
       <div className={`table-responsive ${isLoading ? 'fh-loading' : ''}`} aria-busy={isLoading}>
         <table className={`table ${onRowClick ? 'table-hover' : ''}`}>

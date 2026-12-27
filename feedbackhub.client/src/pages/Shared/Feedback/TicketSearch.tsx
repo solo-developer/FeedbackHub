@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PagePanel from '../../../components/PagePanel';
 import GenericTable from '../../../components/GenericTable';
+import BulkTicketActions from '../../../components/BulkTicketActions';
 import TicketSearchBox from '../../../components/TicketSearchBox';
 import { adminTicketColumns, clientTicketColumns } from '../../../components/ticketColumns';
 import { useToast } from '../../../contexts/ToastContext';
@@ -92,6 +93,7 @@ const TicketSearchPage: React.FC<TicketSearchPageProps> = ({ isAdmin = false, ap
       setError(response.Success ? undefined : response.Message);
       setData(response.Success ? response.Data.Data : []);
       setTotalCount(response.Success ? response.Data.TotalCount : 0);
+      if (response.Success) filters.leaveEmptyPage(response.Data);
     };
     load();
   }, [filters.key, searchCount, isAdmin, applicationId]);
@@ -127,6 +129,10 @@ const TicketSearchPage: React.FC<TicketSearchPageProps> = ({ isAdmin = false, ap
         columns={(isAdmin ? adminTicketColumns : clientTicketColumns) as any}
         data={data}
         isLoading={isLoading}
+        getRowId={(row: any) => row.Id}
+        renderSelectionActions={isAdmin ? (ids, clear) => (
+          <BulkTicketActions ids={ids as number[]} assignees={options.assignees} onClear={clear} onUpdated={() => setSearchCount(count => count + 1)} />
+        ) : undefined}
         onRowClick={(row: any) => navigate(`/feedback/${row.Id}`)}
         enablePagination
         paginationType="server"

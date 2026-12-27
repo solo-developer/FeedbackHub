@@ -14,6 +14,9 @@ namespace FeedbackHub.Domain.Services.Implementations
 {
     public class TicketNotificationService : ITicketNotificationService
     {
+        // Changing many tickets at once should not open as many connections to the mail server.
+        private static readonly SemaphoreSlim Deliveries = new(4);
+
         private readonly IBaseRepository<Feedback> _feedbackRepo;
         private readonly IBaseRepository<UserDetail> _userRepo;
         private readonly ITicketAccessService _ticketAccessService;
@@ -137,6 +140,7 @@ namespace FeedbackHub.Domain.Services.Implementations
 
         private async Task DeliverAsync(EmailMessageDto message)
         {
+            await Deliveries.WaitAsync();
             try
             {
                 await _emailSenderService.SendEmailAsync(message);
@@ -144,6 +148,10 @@ namespace FeedbackHub.Domain.Services.Implementations
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to send ticket email '{Subject}'", message.Subject);
+            }
+            finally
+            {
+                Deliveries.Release();
             }
         }
 

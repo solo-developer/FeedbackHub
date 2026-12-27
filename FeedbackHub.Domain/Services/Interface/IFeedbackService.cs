@@ -35,6 +35,9 @@ namespace FeedbackHub.Domain.Services.Interface
 
         Task UpdateStatusAsync(GenericDto<FeedbackStatusUpdateDto> dto);
 
+        /// <summary>For admins. Tickets that cannot be changed as asked are skipped and reported; the others are changed.</summary>
+        Task<FeedbackBulkUpdateResultDto> BulkUpdateAsync(GenericDto<FeedbackBulkUpdateDto> dto);
+
         Task LinkFeedbackAsync(GenericDto<LinkFeedbackDto> dto);
         Task UnlinkFeedbackAsync(int linkId, int userId);
 

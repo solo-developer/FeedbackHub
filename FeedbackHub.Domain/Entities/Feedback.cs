@@ -39,6 +39,14 @@ namespace FeedbackHub.Domain.Entities
             Update(userId, feedbackTypeId, priority, title, description, status, assignedTo, dueDate);
         }
 
+        /// <summary>Changes only what admins manage. Returns false, leaving the ticket untouched, when it already is as asked.</summary>
+        public bool UpdateWorkflow(int userId, TicketStatus status, UserDetail? assignedTo, DateOnly? dueDate)
+        {
+            if (status == this.Status && assignedTo?.Id == this.AssignedToId && dueDate == this.DueDate) return false;
+            Update(userId, this.FeedbackTypeId, this.Priority, this.Title, this.Description, status, assignedTo, dueDate);
+            return true;
+        }
+
         public void UpdateStatusByClient(int userId, TicketStatus status)
         {
             EnsureClientCanMoveTo(status);

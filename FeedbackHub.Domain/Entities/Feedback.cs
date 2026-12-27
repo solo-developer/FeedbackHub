@@ -15,7 +15,7 @@ namespace FeedbackHub.Domain.Entities
             this.FeedbackTypeId = feedbackTypeId;
             this.ApplicationId = applicationId;
             this.Title = title;
-            this.Description = description;
+            SetDescription(description);
             this.UserId = userId;
             this.CreatedDate = DateTime.Now;
             this.ModifiedDate = DateTime.Now;
@@ -80,7 +80,7 @@ namespace FeedbackHub.Domain.Entities
             this.Priority = priority;
             this.FeedbackTypeId = feedbackTypeId;
             this.Title = title;
-            this.Description = description;
+            SetDescription(description);
             this.Status = status;
             this.AssignedTo = assignedTo;
             this.AssignedToId = assignedTo?.Id;
@@ -99,6 +99,12 @@ namespace FeedbackHub.Domain.Entities
             }
             this.Status = status;
             MarkChanged();
+        }
+
+        private void SetDescription(string description)
+        {
+            this.Description = description;
+            this.DescriptionText = HtmlText.ToPlainText(description);
         }
 
         private void MarkChanged()
@@ -120,6 +126,8 @@ namespace FeedbackHub.Domain.Entities
         public TicketStatus Status { get; private set; } = TicketStatus.Open;
         public string Title { get; private set; }
         public string Description { get; private set; }
+        /// <summary>The description without formatting, for searching. Null on older tickets until the application has started once.</summary>
+        public string? DescriptionText { get; private set; }
         public int TicketId { get; set; }
         public DateTime CreatedDate { get; private set; }
         public bool IsDeleted { get; private set; }

@@ -104,10 +104,9 @@ namespace FeedbackHub.Domain.Services.Implementations
             {
                 queryable = queryable.Where(a => a.CreatedDate.Date <= request.Model.ToDate.Value.Date);
             }
-            if (!string.IsNullOrEmpty(request.Model.Search))
+            if (!string.IsNullOrWhiteSpace(request.Model.Search))
             {
-                var normalisedSearch = request.Model.Search.ToLower().Trim();
-                queryable = queryable.Where(a => a.TicketId.ToString() == normalisedSearch || a.Title.ToLower().Contains(normalisedSearch));
+                queryable = queryable.Where(TicketRules.HasText(request.Model.Search, viewer));
             }
 
             return await GetPageAsync(queryable, viewer, request.Model.Skip, request.Model.Take, request.Model.IsForExport);

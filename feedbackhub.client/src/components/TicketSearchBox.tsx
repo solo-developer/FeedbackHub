@@ -83,7 +83,7 @@ const TicketSearchBox: React.FC<TicketSearchBoxProps> = ({ value, fields, error,
           autoComplete="off"
           spellCheck={false}
           maxLength={500}
-          placeholder="Filter, title or ticket number"
+          placeholder="Filter, text or ticket number"
           value={text}
           onChange={e => { setText(e.target.value); setCaret(e.target.selectionStart ?? e.target.value.length); open(); }}
           onSelect={e => setCaret(e.currentTarget.selectionStart ?? 0)}

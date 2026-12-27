@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Security.Claims;
 using System.Security;
 using FeedbackHub.Domain;
+using FeedbackHub.Domain.Helpers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using FeedbackHub.Server.Models;
@@ -37,6 +38,26 @@ namespace FeedbackHub.Server.DataSeeder
 
             await SeedEmailTemplates(context);
 
+            await FillDescriptionTexts(context);
+        }
+
+        /// <summary>Makes the descriptions of tickets raised before <see cref="Feedback.DescriptionText"/> existed searchable.</summary>
+        private static async Task FillDescriptionTexts(AppDbContext context)
+        {
+            while (true)
+            {
+                var tickets = await context.Feedbacks.IgnoreQueryFilters().Where(a => a.DescriptionText == null).OrderBy(a => a.Id).Take(200)
+                    .Select(a => new { a.Id, a.Description }).ToListAsync();
+                if (tickets.Count == 0) return;
+
+                foreach (var ticket in tickets)
+                {
+                    var text = HtmlText.ToPlainText(ticket.Description);
+                    // Straight to the database, so this does not count as a change to the ticket.
+                    await context.Feedbacks.IgnoreQueryFilters().Where(a => a.Id == ticket.Id && a.DescriptionText == null)
+                        .ExecuteUpdateAsync(a => a.SetProperty(b => b.DescriptionText, text));
+                }
+            }
         }
 
         private async Task SeedEmailTemplates(AppDbContext context)

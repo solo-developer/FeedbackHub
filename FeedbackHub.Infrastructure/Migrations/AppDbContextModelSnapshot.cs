@@ -265,6 +265,9 @@ namespace FeedbackHub.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("DescriptionText")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateOnly?>("DueDate")
                         .HasColumnType("date");
 

@@ -10,11 +10,13 @@ namespace FeedbackHub.Domain.Helpers
     /// <summary>
     /// Reads a search typed by a user, such as <c>status:open (assignee:me OR priority:high,critical) -type:bug "sign in"</c>.
     /// Terms must all match, unless OR is between them. A comma means any of the values, and a leading "-" excludes.
-    /// Words that are not a filter are looked for in the title, or match the ticket number.
+    /// Words that are not a filter are looked for as described at <see cref="TicketRules.HasText"/>.
     /// </summary>
     public static class TicketQuery
     {
         public const int MaxLength = 500;
+        /// <summary>Each word means a search through all descriptions and comments.</summary>
+        public const int MaxWords = 30;
 
         private const string Quoted = "\"(?:[^\"]|\"\")*\"";
         // The last alternative only matches a quote that is never closed.
@@ -42,6 +44,7 @@ namespace FeedbackHub.Domain.Helpers
             private readonly TicketViewer _viewer;
             private readonly DateOnly _today;
             private int _position;
+            private int _wordCount;
 
             public Parser(List<string> tokens, TicketViewer viewer, DateOnly today) => (_tokens, _viewer, _today) = (tokens, viewer, today);
 
@@ -96,8 +99,15 @@ namespace FeedbackHub.Domain.Helpers
                 if (isExcluded) word = word[1..];
 
                 var field = FieldTerm.Match(word);
-                var filter = field.Success ? ReadField(field.Groups[1].Value.ToLowerInvariant(), field.Groups[2].Value) : HasText(Unquote(word));
+                var filter = field.Success ? ReadField(field.Groups[1].Value.ToLowerInvariant(), field.Groups[2].Value) : ReadText(word);
                 return isExcluded ? filter.Not() : filter;
+            }
+
+            private Filter ReadText(string word)
+            {
+                if (++_wordCount > MaxWords)
+                    throw new InvalidValueException($"Use at most {MaxWords} words, or put them in quotes to look for that exact text.");
+                return TicketRules.HasText(Unquote(word), _viewer);
             }
 
             private Filter ReadField(string field, string values)
@@ -108,14 +118,6 @@ namespace FeedbackHub.Domain.Helpers
             }
 
             private static string Unquote(string text) => QuotedText.Replace(text, a => a.Groups[1].Value.Replace("\"\"", "\"")).Trim();
-
-            private static Filter HasText(string text)
-            {
-                var lowered = text.ToLowerInvariant();
-                if (int.TryParse(text.TrimStart('#'), NumberStyles.None, CultureInfo.InvariantCulture, out var ticketId))
-                    return a => a.TicketId == ticketId || a.Title.ToLower().Contains(lowered);
-                return a => a.Title.ToLower().Contains(lowered);
-            }
 
             private Filter HasValue(string field, string value)
             {
@@ -162,7 +164,7 @@ namespace FeedbackHub.Domain.Helpers
                         throw new InvalidValueException($"\"{value}\" cannot be used with \"is:\". Use is:overdue.");
                     default:
                         var fields = "status, priority, type, raised-by, raised, updated" + (_viewer.IsAdmin ? ", client, application, assignee, due, is" : "");
-                        throw new InvalidValueException($"There is no filter called \"{field}\". Use {fields}, or put the text in quotes to look for it in titles.");
+                        throw new InvalidValueException($"There is no filter called \"{field}\". Use {fields}, or put the text in quotes to look for it in tickets.");
                 }
             }
 

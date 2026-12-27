@@ -115,7 +115,7 @@ const TicketSearchPage: React.FC<TicketSearchPageProps> = ({ isAdmin = false, ap
           <>
             <TicketSearchBox value={query} fields={fields} error={error} onSearch={search} />
             <div className="fh-query-help fh-sub">
-              <span>Use a comma for any of several values (<code>priority:high,critical</code>), <code>-</code> to exclude (<code>-status:closed</code>), and <code>OR</code> with brackets to combine.</span>
+              <span>Words are looked for in titles, descriptions and comments. Use a comma for any of several values (<code>priority:high,critical</code>), <code>-</code> to exclude (<code>-status:closed</code>), and <code>OR</code> with brackets to combine.</span>
               <div className="fh-tags">
                 {(isAdmin ? ADMIN_EXAMPLES : CLIENT_EXAMPLES).map(example => (
                   <button type="button" key={example.query} title={example.query} onClick={() => search(example.query)}>{example.label}</button>

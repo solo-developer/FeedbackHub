@@ -30,6 +30,8 @@ namespace FeedbackHub.Domain.Dto.Feedback
 
         public required string Description { get; set; }
         public int Version { get; set; }
+        /// <summary>The admin who entered the ticket for the client user, if any.</summary>
+        public string? EnteredBy { get; set; }
     }
 
     public class BoardFeedbackDetailDto

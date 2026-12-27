@@ -15,10 +15,12 @@ import { useUnsavedWarning } from '../utils/useUnsavedWarning';
 interface TicketFormProps {
   /** Saves the ticket and returns its id. */
   onSave: (ticket: SaveFeedbackDto) => Promise<ServiceResponseType<number>>;
+  /** Extra fields, shown first. */
+  children?: React.ReactNode;
 }
 
 /** Form for a new ticket. Opens the ticket once it is saved. */
-const TicketForm: React.FC<TicketFormProps> = ({ onSave }) => {
+const TicketForm: React.FC<TicketFormProps> = ({ onSave, children }) => {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [feedbackTypes, setFeedbackTypes] = useState<FeedbackTypeDto[]>([]);
@@ -62,6 +64,7 @@ const TicketForm: React.FC<TicketFormProps> = ({ onSave }) => {
 
   return (
     <form onSubmit={submit} className="d-grid gap-3">
+      {children}
       <div className="fh-form-row">
         <div>
           <label className="form-label" htmlFor="ticket-type">Type</label>

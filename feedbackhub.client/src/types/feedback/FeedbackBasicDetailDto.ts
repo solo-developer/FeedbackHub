@@ -23,5 +23,7 @@ export interface FeedbackBasicDetailDto {
     Description : string;
     FeedbackTypeId : number;
     Version : number;
+    /** The admin who entered the ticket for the client user, if any. */
+    EnteredBy?: string;
   }
   

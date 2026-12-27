@@ -261,6 +261,7 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
               <dt>Client</dt><dd>{ticket.Client}</dd>
               <dt>Application</dt><dd>{ticket.Application}</dd>
               <dt>Raised by</dt><dd>{ticket.CreatedBy}</dd>
+              {ticket.EnteredBy && <><dt>Entered by</dt><dd>{ticket.EnteredBy}</dd></>}
               <dt>Raised</dt><dd>{formatToCustomDateTime(ticket.CreatedDate.toString())}</dd>
             </dl>
           </div>

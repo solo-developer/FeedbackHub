@@ -182,6 +182,7 @@ namespace FeedbackHub.Domain.Services.Implementations
                 Status = a.Status,
                 Description = a.Description,
                 Version = a.Version,
+                EnteredBy = a.EnteredBy != null ? a.EnteredBy.FullName : null,
                 AssignedToId = forAdmin ? a.AssignedToId : null,
                 AssignedTo = forAdmin && a.AssignedTo != null ? a.AssignedTo.FullName : null,
                 DueDate = forAdmin ? a.DueDate : null
@@ -190,25 +191,61 @@ namespace FeedbackHub.Domain.Services.Implementations
 
         public async Task<int> SaveAsync(GenericDto<SaveFeedbackDto> dto)
         {
-            if (string.IsNullOrWhiteSpace(dto.Model.Title)) throw new InvalidValueException("Enter a title.");
-            if (string.IsNullOrWhiteSpace(dto.Model.Description)) throw new InvalidValueException("Enter a description.");
-
+            var applicationId = dto.ApplicationId.GetValueOrDefault();
             var viewer = await _ticketAccessService.GetViewerAsync(dto.LoggedInUserId);
-            if (!viewer.CanRaiseFor(dto.ApplicationId.GetValueOrDefault()))
+            if (!viewer.CanRaiseFor(applicationId))
                 throw new InvalidValueException("You do not have access to the selected application.");
+
+            return await RaiseAsync(dto.Model, dto.LoggedInUserId, applicationId, enteredById: null);
+        }
+
+        public async Task<int> SaveForClientAsync(GenericDto<SaveClientFeedbackDto> dto)
+        {
+            var model = dto.Model;
+            var raisers = await GetRaisersAsync(dto.LoggedInUserId);
+            if (!raisers.Any(a => a.UserId == model.UserId && a.ApplicationId == model.ApplicationId))
+                throw new InvalidValueException("You cannot raise a ticket for this person and application. Choose them again.");
+
+            return await RaiseAsync(model, model.UserId, model.ApplicationId, enteredById: dto.LoggedInUserId);
+        }
+
+        public async Task<List<TicketRaiserDto>> GetRaisersAsync(int userId)
+        {
+            var viewer = await _ticketAccessService.GetViewerAsync(userId);
+            if (!viewer.IsAdmin) throw new UnauthorisedException();
+
+            var raisers = await _userRepo.GetQueryableWithNoTracking()
+                .Where(a => !a.IsDeleted && a.RegistrationRequest != null && a.RegistrationRequest.Client.IsEnabled)
+                .SelectMany(a => a.AllowedApplications.Where(b => b.ClientId == a.RegistrationRequest.ClientId), (a, b) => new TicketRaiserDto
+                {
+                    UserId = a.Id,
+                    User = a.FullName,
+                    ClientId = b.ClientId,
+                    Client = b.Client.Name,
+                    ApplicationId = b.ApplicationId,
+                    Application = b.Application.Name
+                }).ToListAsync();
+            return raisers.Where(a => viewer.CanSee(a.ClientId, a.ApplicationId)).DistinctBy(a => (a.UserId, a.ApplicationId))
+                .OrderBy(a => a.Client).ThenBy(a => a.Application).ThenBy(a => a.User).ToList();
+        }
+
+        private async Task<int> RaiseAsync(SaveFeedbackDto model, int userId, int applicationId, int? enteredById)
+        {
+            if (string.IsNullOrWhiteSpace(model.Title)) throw new InvalidValueException("Enter a title.");
+            if (string.IsNullOrWhiteSpace(model.Description)) throw new InvalidValueException("Enter a description.");
 
             int feedbackId;
             using (TransactionScope tx = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
             {
                 var ticketNumber = await _ticketSequenceRepo.GetNewSequenceNumber();
 
-                var entity = new Feedback(dto.LoggedInUserId, dto.Model.FeedbackTypeId, dto.ApplicationId.GetValueOrDefault(), dto.Model.Priority, dto.Model.Title, dto.Model.Description);
+                var entity = new Feedback(userId, model.FeedbackTypeId, applicationId, model.Priority, model.Title, model.Description, enteredById);
 
                 entity.TicketId = ticketNumber;
 
                 await _repo.InsertAsync(entity);
 
-                await _attachmentService.SaveAsync(entity.Id, dto.LoggedInUserId, dto.Model.Attachments);
+                await _attachmentService.SaveAsync(entity.Id, enteredById ?? userId, model.Attachments);
 
                 feedbackId = entity.Id;
                 tx.Complete();

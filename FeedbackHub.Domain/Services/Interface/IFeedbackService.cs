@@ -7,6 +7,10 @@ namespace FeedbackHub.Domain.Services.Interface
     {
         /// <summary>Raises a ticket and returns its id.</summary>
         Task<int> SaveAsync(GenericDto<SaveFeedbackDto> dto);
+        /// <summary>Raises a ticket on behalf of a client user and returns its id. For admins who may see that client's tickets.</summary>
+        Task<int> SaveForClientAsync(GenericDto<SaveClientFeedbackDto> dto);
+        /// <summary>Whom the admin can raise tickets for.</summary>
+        Task<List<TicketRaiserDto>> GetRaisersAsync(int userId);
         Task UpdateAsync(GenericDto<FeedbackUpdateDto> dto);
 
         Task<PaginatedDataResponseDto<FeedbackBasicDetailDto>> GetAsync<TFilterDto>(GenericDto<TFilterDto> request) where TFilterDto: FeedbackFilterDto;

@@ -271,6 +271,9 @@ namespace FeedbackHub.Infrastructure.Migrations
                     b.Property<DateOnly?>("DueDate")
                         .HasColumnType("date");
 
+                    b.Property<int?>("EnteredById")
+                        .HasColumnType("int");
+
                     b.Property<int>("FeedbackTypeId")
                         .HasColumnType("int");
 
@@ -310,6 +313,8 @@ namespace FeedbackHub.Infrastructure.Migrations
                     b.HasIndex("ApplicationId");
 
                     b.HasIndex("AssignedToId");
+
+                    b.HasIndex("EnteredById");
 
                     b.HasIndex("FeedbackTypeId");
 
@@ -918,6 +923,11 @@ namespace FeedbackHub.Infrastructure.Migrations
                         .HasForeignKey("AssignedToId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("FeedbackHub.Domain.Entities.UserDetail", "EnteredBy")
+                        .WithMany()
+                        .HasForeignKey("EnteredById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("FeedbackHub.Domain.Entities.FeedbackType", "FeedbackType")
                         .WithMany()
                         .HasForeignKey("FeedbackTypeId")
@@ -933,6 +943,8 @@ namespace FeedbackHub.Infrastructure.Migrations
                     b.Navigation("Application");
 
                     b.Navigation("AssignedTo");
+
+                    b.Navigation("EnteredBy");
 
                     b.Navigation("FeedbackType");
 

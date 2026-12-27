@@ -11,6 +11,7 @@ import { FeedbackLinkDto } from '../types/feedback/FeedbackLinkDto';
 import { FeedbackRevisionDto } from '../types/feedback/FeedbackRevisionDto';
 import { FeedbackStatusUpdateDto } from '../types/feedback/FeedbackStatusUpdateDto';
 import { FeedbackUpdateDto } from '../types/feedback/FeedbackUpdateDto';
+import { TicketRaiserDto } from '../types/feedback/TicketRaiserDto';
 import { LinkFeedbackDto, UnlinkFeedbackDto } from '../types/feedback/UnlinkFeedbackDto';
 import { GenericDropdownDto } from '../types/GenericDropdownDto';
 import { PaginatedDataResponseDto } from '../types/PaginatedDataResponseDto';
@@ -18,10 +19,10 @@ import { ServiceResponseType } from '../types/ServiceResponseType';
 import api from '../utils/HttpMiddleware';
 import { isSuccess, parseMessage, parseData, parseResponseType } from '../utils/HttpResponseParser';
 
-/** Raises a ticket and returns its id. */
-export const saveNewFeedbackAsync = async (dto: FormData): Promise<ServiceResponseType<number>> => {
+/** Raises a ticket and returns its id. Admins raise it for a client user. */
+export const saveNewFeedbackAsync = async (dto: FormData, isForClient = false): Promise<ServiceResponseType<number>> => {
     try {
-        const response = await api.post('/feedback/new', dto);
+        const response = await api.post(isForClient ? '/admin/feedback/new' : '/feedback/new', dto);
 
         if (isSuccess(response)) {
             return { Success: true, Data: parseData<number>(response) } as ServiceResponseType<number>;
@@ -243,6 +244,18 @@ export const getRevisionsByFeedbackIdAsync = async (feedbackId : number): Promis
     }
 };
 
+
+/** Whom an admin can raise tickets for. */
+export const getTicketRaisersAsync = async (): Promise<ServiceResponseType<TicketRaiserDto[]>> => {
+    try {
+        const response = await api.get('/admin/feedback/raisers');
+        return isSuccess(response)
+            ? { Success: true, Data: parseData<TicketRaiserDto[]>(response) } as ServiceResponseType<TicketRaiserDto[]>
+            : { Success: false, ResponseType: parseResponseType(response), Message: parseMessage(response) } as ServiceResponseType<TicketRaiserDto[]>;
+    } catch {
+        return { Success: false, Message: 'Failed to get clients', ResponseType: 'error' };
+    }
+};
 
 /** Makes the same changes to several tickets. */
 export const bulkUpdateAsync = async (dto: FeedbackBulkUpdateDto): Promise<ServiceResponseType<FeedbackBulkUpdateResultDto>> => {

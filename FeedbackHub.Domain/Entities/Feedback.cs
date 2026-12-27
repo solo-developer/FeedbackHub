@@ -8,9 +8,10 @@ namespace FeedbackHub.Domain.Entities
     {
         protected Feedback() { }
 
-        public Feedback(int userId, int feedbackTypeId, int applicationId, TicketPriority priority, string title, string description)
+        public Feedback(int userId, int feedbackTypeId, int applicationId, TicketPriority priority, string title, string description, int? enteredById = null)
         {
             EnsureDefined(priority);
+            this.EnteredById = enteredById;
             this.Priority = priority;
             this.FeedbackTypeId = feedbackTypeId;
             this.ApplicationId = applicationId;
@@ -127,7 +128,10 @@ namespace FeedbackHub.Domain.Entities
             if (version != this.Version) throw new ConflictException();
         }
 
+        /// <summary>The client user whose ticket it is.</summary>
         public int UserId { get; private set; }
+        /// <summary>The admin who entered the ticket for the client user, if it was not entered by that user.</summary>
+        public int? EnteredById { get; private set; }
         public int FeedbackTypeId { get; private set; }
         public int ApplicationId { get; private set; }
         public TicketPriority Priority { get; private set; }
@@ -149,6 +153,7 @@ namespace FeedbackHub.Domain.Entities
         /// <summary>Goes up with every change to the fields above. Comments, files and links do not count.</summary>
         public int Version { get; private set; } = 1;
         public virtual UserDetail User { get; set; }
+        public virtual UserDetail? EnteredBy { get; private set; }
         public virtual UserDetail? AssignedTo { get; private set; }
         public virtual FeedbackType FeedbackType { get; set; }
         public virtual List<Attachment> Attachments { get; set; } = new();

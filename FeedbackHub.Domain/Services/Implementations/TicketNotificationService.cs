@@ -39,7 +39,21 @@ namespace FeedbackHub.Domain.Services.Implementations
         }
 
         public Task TicketRaisedAsync(int feedbackId) => RunAsync(feedbackId, async ticket =>
-            await AlertClientActivityAsync(ticket, $"{ticket.RaisedBy} raised a new ticket", "New ticket raised", $"{ticket.RaisedBy} raised a {ticket.Type} with {ticket.Priority} priority."));
+        {
+            if (ticket.EnteredById == null)
+            {
+                await AlertClientActivityAsync(ticket, $"{ticket.RaisedBy} raised a new ticket", "New ticket raised", $"{ticket.RaisedBy} raised a {ticket.Type} with {ticket.Priority} priority.");
+                return;
+            }
+
+            await AlertClientActivityAsync(ticket, $"{ticket.EnteredBy} raised a new ticket for {ticket.RaisedBy}", "New ticket raised",
+                $"{ticket.EnteredBy} raised a {ticket.Type} with {ticket.Priority} priority for {ticket.RaisedBy}.", exceptUserId: ticket.EnteredById);
+
+            await _notificationService.AddAsync(ticket.Id, new[] { ticket.RaisedById }, $"{ticket.EnteredBy} raised this ticket for you");
+            var settings = await _userNotificationService.GetSetting(ticket.RaisedById, ticket.ApplicationId);
+            if (!settings.NotifyOnStatusChange || !settings.FeedbackTypeIds.Contains(ticket.TypeId)) return;
+            await SendTicketAlertAsync(ticket, "Ticket raised for you", $"{ticket.EnteredBy} raised this ticket for you. You can follow it and add comments.", ticket.RaisedBy, ticket.RaisedByEmail);
+        });
 
         public Task CommentAddedAsync(int feedbackId, int authorId, string comment, bool isInternal) => RunAsync(feedbackId, async ticket =>
         {
@@ -90,10 +104,11 @@ namespace FeedbackHub.Domain.Services.Implementations
             await AlertAssigneeAsync(ticket, assignedById, $"{assignedBy.FullName} assigned this ticket to you", "Ticket assigned to you", $"{assignedBy.FullName} assigned this ticket to you.");
         });
 
-        private async Task AlertClientActivityAsync(TicketInfo ticket, string message, string headline, string content)
+        private async Task AlertClientActivityAsync(TicketInfo ticket, string message, string headline, string content, int? exceptUserId = null)
         {
             var admins = await _ticketAccessService.GetActiveAdminsAsync();
-            await AlertTeamAsync(ticket, message, headline, content, TicketRecipients.ForClientActivity(ticket.ClientId, ticket.ApplicationId, ticket.AssignedToId, admins));
+            var userIds = TicketRecipients.ForClientActivity(ticket.ClientId, ticket.ApplicationId, ticket.AssignedToId, admins);
+            await AlertTeamAsync(ticket, message, headline, content, userIds.Where(a => a != exceptUserId).ToList());
         }
 
         private async Task AlertAssigneeAsync(TicketInfo ticket, int actingUserId, string message, string headline, string content)
@@ -114,20 +129,21 @@ namespace FeedbackHub.Domain.Services.Implementations
 
             // One email each, so recipients do not see each other's addresses.
             foreach (var recipient in recipients)
-            {
-                await SendAsync(TemplateType.TicketTeamAlert, new TicketTeamAlertDto
-                {
-                    RecipientName = recipient.FullName,
-                    Headline = headline,
-                    Content = content,
-                    FeedbackId = ticket.Id,
-                    TicketId = ticket.TicketId,
-                    Title = ticket.Title,
-                    Client = ticket.Client,
-                    Application = ticket.Application
-                }, recipient.Email);
-            }
+                await SendTicketAlertAsync(ticket, headline, content, recipient.FullName, recipient.Email);
         }
+
+        private Task SendTicketAlertAsync(TicketInfo ticket, string headline, string content, string recipientName, string? email) =>
+            SendAsync(TemplateType.TicketTeamAlert, new TicketTeamAlertDto
+            {
+                RecipientName = recipientName,
+                Headline = headline,
+                Content = content,
+                FeedbackId = ticket.Id,
+                TicketId = ticket.TicketId,
+                Title = ticket.Title,
+                Client = ticket.Client,
+                Application = ticket.Application
+            }, email);
 
         private async Task SendAsync(TemplateType template, object data, string? email)
         {
@@ -175,7 +191,9 @@ namespace FeedbackHub.Domain.Services.Implementations
                     AssignedToId = a.AssignedToId,
                     RaisedById = a.UserId,
                     RaisedBy = a.User.FullName,
-                    RaisedByEmail = a.User.ApplicationUser.Email
+                    RaisedByEmail = a.User.ApplicationUser.Email,
+                    EnteredById = a.EnteredById,
+                    EnteredBy = a.EnteredBy != null ? a.EnteredBy.FullName : null
                 }).SingleAsync();
 
                 await notify(ticket);
@@ -203,6 +221,8 @@ namespace FeedbackHub.Domain.Services.Implementations
             public int RaisedById { get; init; }
             public string RaisedBy { get; init; } = string.Empty;
             public string? RaisedByEmail { get; init; }
+            public int? EnteredById { get; init; }
+            public string? EnteredBy { get; init; }
         }
     }
 }

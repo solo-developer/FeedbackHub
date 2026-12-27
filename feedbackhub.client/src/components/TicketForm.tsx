@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import FilePicker from './FilePicker';
 import RichTextEditor from './RichTextEditor';
 import { useToast } from '../contexts/ToastContext';
 import { getAllFeedbackTypesAsync } from '../services/FeedbackTypeService';
@@ -7,6 +8,7 @@ import { SaveFeedbackDto } from '../types/feedback/SaveFeedbackDto';
 import { TicketPriority } from '../types/feedback/TicketPriority';
 import { FeedbackTypeDto } from '../types/feedbacktype/FeedbackTypeDto';
 import { ServiceResponseType } from '../types/ServiceResponseType';
+import { addAllowedFiles } from '../utils/attachmentRules';
 import { EnumToDropdownOptions } from '../utils/EnumHelper';
 import { useUnsavedWarning } from '../utils/useUnsavedWarning';
 
@@ -33,6 +35,14 @@ const TicketForm: React.FC<TicketFormProps> = ({ onSave }) => {
   useUnsavedWarning(!!(ticket.Title.trim() || ticket.Description || ticket.Attachments.length));
 
   const change = (values: Partial<SaveFeedbackDto>) => setTicket(current => ({ ...current, ...values }));
+
+  /** Files pasted or dropped into the description are attached instead of being put in the text. */
+  const attach = (added: File[]) => {
+    const { files, problems } = addAllowedFiles(ticket.Attachments, added);
+    change({ Attachments: files });
+    if (problems.length > 0) showToast(problems.join(' '), 'info');
+    else showToast(added.length === 1 ? `Attached ${added[0].name}` : `Attached ${added.length} files`, 'success', { autoClose: 3000 });
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,21 +83,11 @@ const TicketForm: React.FC<TicketFormProps> = ({ onSave }) => {
       </div>
       <div>
         <label className="form-label">Description</label>
-        <RichTextEditor value={ticket.Description} onChange={Description => change({ Description })} />
+        <RichTextEditor value={ticket.Description} onChange={Description => change({ Description })} onFiles={attach} />
       </div>
       <div>
-        <label className="form-label" htmlFor="ticket-files">Attachments</label>
-        <input type="file" className="form-control" id="ticket-files" multiple onChange={e => change({ Attachments: [...ticket.Attachments, ...Array.from(e.target.files ?? [])] })} />
-        {ticket.Attachments.length > 0 && (
-          <ul className="list-group mt-2">
-            {ticket.Attachments.map((file, index) => (
-              <li key={index} className="list-group-item d-flex justify-content-between align-items-center">
-                {file.name}
-                <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => change({ Attachments: ticket.Attachments.filter(other => other !== file) })}>Remove</button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <span className="form-label d-block">Attachments</span>
+        <FilePicker files={ticket.Attachments} onChange={Attachments => change({ Attachments })} disabled={isSaving} />
       </div>
       <div className="text-end">
         <button type="submit" className="btn btn-primary" disabled={isSaving}>{isSaving ? 'Submitting...' : 'Submit'}</button>

@@ -1,4 +1,6 @@
+import { useRef } from 'react';
 import { Editor } from '@tinymce/tinymce-react';
+import { pastedFiles } from '../utils/attachmentRules';
 
 interface RichTextEditorProps {
   value: string;
@@ -6,9 +8,20 @@ interface RichTextEditorProps {
   onChange: (content: string, isUserEdit: boolean) => void;
   height?: number;
   disabled?: boolean;
+  /** Receives files that are pasted or dropped into the editor. Without it, pictures become part of the text. */
+  onFiles?: (files: File[]) => void;
 }
 
-const RichTextEditor = ({ value, onChange, height = 300, disabled = false }: RichTextEditorProps) => {
+const RichTextEditor = ({ value, onChange, height = 300, disabled = false, onFiles }: RichTextEditorProps) => {
+  const latestOnFiles = useRef(onFiles);
+  latestOnFiles.current = onFiles;
+
+  const handleFiles = (e: Event, files: File[]) => {
+    if (!latestOnFiles.current || files.length === 0) return;
+    e.preventDefault();
+    latestOnFiles.current(files);
+  };
+
   return (
     <Editor
       apiKey="" // Leave it empty for self-hosted
@@ -25,6 +38,10 @@ const RichTextEditor = ({ value, onChange, height = 300, disabled = false }: Ric
         content_css: 'default',
         content_style: "body { font-family: system-ui, 'Segoe UI', sans-serif; font-size: 15px; line-height: 1.55; color: #16273a; }",
         language: 'en',
+        setup: (editor: any) => {
+          editor.on('paste', (e: ClipboardEvent) => handleFiles(e, pastedFiles(e.clipboardData)));
+          editor.on('drop', (e: DragEvent) => handleFiles(e, Array.from(e.dataTransfer?.files ?? [])));
+        },
       }}
       // The editor marks itself dirty only after reporting the first typed character, so focus counts too.
       onEditorChange={(content, editor) => onChange(content, editor.isDirty() || editor.hasFocus())}

@@ -23,11 +23,9 @@ namespace FeedbackHub.Server.Endpoints.Feedback
         [HttpPost("/feedback/new")]
         public override async Task<IActionResult> HandleAsync([FromForm] SaveFeedbackDto request, CancellationToken cancellationToken = default)
         {
-            return await ApiHandler.HandleAsync(async () =>
-            {
-                await _feedbackService.SaveAsync(request.ToGenericDto(_userContext));
-                return "Feedback submitted successfully"; 
-            }, "Failed to save feedback");
+            return await ApiHandler.HandleAsync(
+                async () => await _feedbackService.SaveAsync(request.ToGenericDto(_userContext)),
+                "Failed to save feedback");
         }
 
     }

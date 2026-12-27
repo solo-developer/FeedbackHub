@@ -189,8 +189,11 @@ namespace FeedbackHub.Domain.Services.Implementations
             };
         }
 
-        public async Task SaveAsync(GenericDto<SaveFeedbackDto> dto)
+        public async Task<int> SaveAsync(GenericDto<SaveFeedbackDto> dto)
         {
+            if (string.IsNullOrWhiteSpace(dto.Model.Title)) throw new InvalidValueException("Enter a title.");
+            if (string.IsNullOrWhiteSpace(dto.Model.Description)) throw new InvalidValueException("Enter a description.");
+
             var viewer = await _ticketAccessService.GetViewerAsync(dto.LoggedInUserId);
             if (!viewer.CanRaiseFor(dto.ApplicationId.GetValueOrDefault()))
                 throw new InvalidValueException("You do not have access to the selected application.");
@@ -213,6 +216,7 @@ namespace FeedbackHub.Domain.Services.Implementations
             }
 
             await _ticketNotificationService.TicketRaisedAsync(feedbackId);
+            return feedbackId;
         }
 
         public async Task<FeedbackDetailDto> GetByIdAsync(int id, int userId)

@@ -110,6 +110,8 @@ hr { border-color: var(--fh-line-strong); opacity: 1; }
 .form-check-input:checked { background-color: var(--fh-blue); border-color: var(--fh-blue); }
 .tox.tox-tinymce { border: 1px solid var(--fh-line-strong); border-radius: var(--fh-radius-sm); }
 
+.fh-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem; }
+
 /* Cards, tabs, tables, dialogs */
 .card {
   --bs-card-bg: var(--fh-surface); --bs-card-border-color: var(--fh-line); --bs-card-border-radius: var(--fh-radius); --bs-card-inner-border-radius: calc(var(--fh-radius) - 1px);

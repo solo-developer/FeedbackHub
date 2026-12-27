@@ -5,7 +5,12 @@ import { useToast } from '../../contexts/ToastContext';
 import { useNavigate } from 'react-router-dom';
 import { BoardFeedbackDto, BoardFeedbackDetailDto } from '../../types/feedback/BoardFeedbackDto';
 import BoardGroupSection from '../../components/BoardGroupSection';
+import { TicketStatus } from '../../types/feedback/TicketStatus';
 import FullScreenLoader from '../../components/FullScreenLoader';
+
+const BOARD_COLUMNS = [TicketStatus.Open, TicketStatus.Resolved, TicketStatus.Closed, TicketStatus.Declined];
+// Open is included so a ticket can be dragged back into work.
+const BACKLOG_COLUMNS = [TicketStatus.OnHold, TicketStatus.Open];
 
 type FeedbackType = 'board' | 'backlog';
 
@@ -92,6 +97,7 @@ const Board: React.FC<BoardProps> = ({ type }) => {
       </div>
 
         <BoardGroupSection
+          columns={type === 'board' ? BOARD_COLUMNS : BACKLOG_COLUMNS}
           groupingType={groupingType}
           feedbacks={feedbacks}
           toggleRow={toggleRow}

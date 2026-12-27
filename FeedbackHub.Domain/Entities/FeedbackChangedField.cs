@@ -7,7 +7,7 @@ namespace FeedbackHub.Domain.Entities
     {
         protected FeedbackChangedField() { }
 
-        public FeedbackChangedField(string fieldName, string oldValue, string newValue)
+        public FeedbackChangedField(string fieldName, string? oldValue, string? newValue)
         {
             FieldName = fieldName;
             OldValue = oldValue;

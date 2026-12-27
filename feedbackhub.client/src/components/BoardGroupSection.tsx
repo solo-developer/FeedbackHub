@@ -3,97 +3,55 @@ import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea
 import { BoardFeedbackDetailDto, BoardFeedbackDto } from '../types/feedback/BoardFeedbackDto';
 import { TicketStatus, TicketStatusLabels } from '../types/feedback/TicketStatus';
 import FeedbackCard from './FeedbackCard';
-import { FeedbackStatusUpdateDto } from '../types/feedback/FeedbackStatusUpdateDto';
 import { updateStatusAsync } from '../services/FeedbackService';
 import { useToast } from '../contexts/ToastContext';
 
 type GroupSectionProps = {
+  columns: TicketStatus[];
   groupingType: 'Client' | 'Application' | 'ClientAndApplication';
   feedbacks: BoardFeedbackDto[];
   toggleRow: (key: string) => void;
   expandedRows: Set<string>;
 };
 
-const BoardGroupSection: React.FC<GroupSectionProps> = ({ groupingType, feedbacks, toggleRow, expandedRows }) => {
+const BoardGroupSection: React.FC<GroupSectionProps> = ({ columns, groupingType, feedbacks, toggleRow, expandedRows }) => {
   const [allFeedbacks, setAllFeedbacks] = React.useState(feedbacks);
-const {showToast} = useToast();
-  const handleDragEnd =async (result: DropResult) => {
-    const { draggableId,source, destination } = result;
-    if (!destination) return;
-    if(source.droppableId == destination.droppableId) return;
+  const { showToast } = useToast();
 
-    const sourceGroup = allFeedbacks.map(group => ({
+  const setStatus = (feedbackId: number, status: TicketStatus) => {
+    setAllFeedbacks(groups => groups.map(group => ({
       ...group,
-      Feedbacks: [...group.Feedbacks],
-    }));
+      Feedbacks: group.Feedbacks.map(fb => fb.Id === feedbackId ? { ...fb, Status: status } : fb),
+    })));
+  };
 
-    for (const group of sourceGroup) {
-      const groupedByStatus: { [key in TicketStatus]: BoardFeedbackDetailDto[] } = {
-        [TicketStatus.Open]: [],
-        [TicketStatus.Closed]: [],
-        [TicketStatus.Declined]: [],
-        [TicketStatus.Resolved]: [],
-      };
+  const handleDragEnd = async ({ draggableId, source, destination }: DropResult) => {
+    if (!destination || source.droppableId === destination.droppableId) return;
 
-      group.Feedbacks.forEach(fb => groupedByStatus[fb.Status].push(fb));
+    const feedbackId = +draggableId;
+    const oldStatus: TicketStatus = +source.droppableId;
+    const newStatus: TicketStatus = +destination.droppableId;
 
-      const sourceList = groupedByStatus[+source.droppableId as TicketStatus];
-      const destList = groupedByStatus[+destination.droppableId as TicketStatus];
-
-      if (!sourceList || !destList) continue;
-
-      const [moved] = sourceList.splice(source.index, 1);
-      moved.Status = +destination.droppableId as TicketStatus;
-      destList.splice(destination.index, 0, moved);
-
-      group.Feedbacks = Object.values(groupedByStatus).flat();
+    // Move the card straight away, and put it back if the server refuses.
+    setStatus(feedbackId, newStatus);
+    const response = await updateStatusAsync({ FeedbackId: feedbackId, NewStatus: newStatus });
+    if (response.Success) {
+      showToast('Status updated successfully.', 'success', { autoClose: 3000, draggable: true });
+    } else {
+      setStatus(feedbackId, oldStatus);
+      showToast(response.Message, response.ResponseType, { autoClose: 3000, draggable: true });
     }
-    setAllFeedbacks(sourceGroup);
-    let feedbackStatusUpdateDto : FeedbackStatusUpdateDto = {
-      FeedbackId : +draggableId,
-      NewStatus : TicketStatus[destination.droppableId as keyof typeof TicketStatus] 
-    }
-        try {
-            const response = await updateStatusAsync(feedbackStatusUpdateDto);
-            if (response.Success) {   
-                showToast('Status updated successfully.', 'success', {
-                    autoClose: 3000,
-                    draggable: true
-                }); 
-            }
-            else{
-                showToast(response.Message, response.ResponseType, {
-                    autoClose: 3000,
-                    draggable: true
-                });
-            }
-
-        } catch (err) {
-            showToast('Failed to update status', 'error');
-        }
-    
   };
 
   const renderFeedbacks = (feedbacks: BoardFeedbackDetailDto[]) => {
-    const feedbacksByStatus: { [key: number]: BoardFeedbackDetailDto[] } = {
-      [TicketStatus.Open]: [],
-      [TicketStatus.Closed]: [],
-      [TicketStatus.Declined]: [],
-      [TicketStatus.Resolved]: [],
-    };
-
-    feedbacks.forEach((feedback) => {
-      feedbacksByStatus[feedback.Status].push(feedback);
-    });
-
     return (
       <DragDropContext onDragEnd={handleDragEnd}>
         <div className="d-flex justify-content-start mt-3">
-          {Object.keys(feedbacksByStatus).map((status) => {
-            const feedbackList = feedbacksByStatus[+status];
+          {columns.map((status) => {
+            const feedbackList = feedbacks.filter(fb => fb.Status === status);
 
             return (
-              <Droppable droppableId={status} key={status}>
+              <Droppable droppableId={String(status)} key={status}>
                 {(provided) => (
                   <div
                     className="col-3"
@@ -105,7 +63,7 @@ const {showToast} = useToast();
                       minHeight: '100px',
                     }}
                   >
-                    <h6 className="text-center">{TicketStatusLabels[+status]}</h6>
+                    <h6 className="text-center">{TicketStatusLabels[status]}</h6>
                     {feedbackList.map((feedback, index) => (
                       <Draggable draggableId={String(feedback.Id)} index={index} key={feedback.Id}>
                         {(provided) => (

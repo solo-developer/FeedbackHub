@@ -1,4 +1,5 @@
-﻿using Ardalis.ApiEndpoints;
+﻿using FeedbackHub.Server.Services;
+using Ardalis.ApiEndpoints;
 using FeedbackHub.Domain.Exceptions;
 using FeedbackHub.Domain.Services.Implementations;
 using FeedbackHub.Domain.Services.Interface;
@@ -14,9 +15,11 @@ namespace FeedbackHub.Server.Endpoints.Attachment
     public class RemoveAttachmentEndpoint : EndpointBaseAsync.WithRequest<string>.WithResult<IActionResult>
     {
         private readonly IAttachmentService _attachmentService;
-        public RemoveAttachmentEndpoint(IAttachmentService attachmentService)
+        private readonly IUserContext _userContext;
+        public RemoveAttachmentEndpoint(IAttachmentService attachmentService, IUserContext userContext)
         {
             _attachmentService = attachmentService;
+            _userContext = userContext;
         }
 
         [HttpDelete("/attachments/{identifier}/remove")]
@@ -24,7 +27,7 @@ namespace FeedbackHub.Server.Endpoints.Attachment
         {
             return ApiHandler.HandleAsync(async () =>
             {
-                await _attachmentService.RemoveAsync(identifier);
+                await _attachmentService.RemoveAsync(identifier, _userContext.UserId.GetValueOrDefault());
                 return "Attachment removed successfully";
             }, "Failed to remove attachment");
         }

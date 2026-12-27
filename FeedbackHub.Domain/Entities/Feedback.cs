@@ -145,9 +145,9 @@ namespace FeedbackHub.Domain.Entities
         }
 
 
-        private void TrackChangeIfDifferent(FeedbackRevision revision, TrackedField field, string? oldValue, string newValue)
+        private void TrackChangeIfDifferent(FeedbackRevision revision, TrackedField field, string? oldValue, string? newValue)
         {
-            if (oldValue == null && newValue != null || (!oldValue.Equals(newValue)))
+            if (oldValue != newValue)
             {
                 revision.ChangedFields.Add(new FeedbackChangedField(
                     field.ToString(),

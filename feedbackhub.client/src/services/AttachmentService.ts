@@ -6,11 +6,11 @@ import { isSuccess, parseMessage, parseResponseType } from "../utils/HttpRespons
 
 export const downloadAttachment = async (identifier : string, displayName : string): Promise<any> => {
     try {
-        const response = await api.get(`/attachments/${identifier}/download`);
+        const response = await api.get(`/attachments/${identifier}/download`, { responseType: 'blob' });
 
         if (true) {         
 
-              const url = window.URL.createObjectURL(new Blob([response]));
+              const url = window.URL.createObjectURL(response.data);
                 const link = document.createElement('a');
                 link.href = url;
                 link.setAttribute('download', displayName);

@@ -50,6 +50,7 @@ namespace FeedbackHub.Domain.Services.Implementations
                 {
                     throw new CustomException(updatePassword.Errors.FirstOrDefault().Description);
                 }
+                await EndSessionsAsync(userDetail.ApplicationUser);
                 tx.Complete();
             }
         }
@@ -226,6 +227,7 @@ namespace FeedbackHub.Domain.Services.Implementations
 
                 user.ChangePassword(newPassword);
                 await _userRepo.UpdateAsync(user, id);
+                await EndSessionsAsync(user.ApplicationUser);
                 tx.Complete();
             }
 
@@ -246,6 +248,10 @@ namespace FeedbackHub.Domain.Services.Implementations
             });
 
         }
+
+        // Without this, someone holding an old refresh token could stay signed in after a password change.
+        private Task EndSessionsAsync(ApplicationUser user) =>
+            _userManager.RemoveAuthenticationTokenAsync(user, Constants.TOKEN_PROVIDER, Constants.REFRESH_TOKEN_NAME);
 
         public async Task UndoDeleteAsync(int id)
         {

@@ -91,7 +91,7 @@ const AddFeedbackPage: React.FC = () => {
                     autoClose: 3000,
                     draggable: true
                 });
-                navigate('/consumer/open-feedbacks');
+                navigate('/consumer/feedbacks/Open');
             }
             else {
                 showToast(response.Message, response.ResponseType, {

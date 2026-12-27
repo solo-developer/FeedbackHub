@@ -191,6 +191,7 @@ namespace FeedbackHub.Server
             services.AddScoped<TokenProviderResolver>();
             services.AddScoped<IApplicationInfoProvider, ApplicationInfoProvider>();
             services.AddScoped<IUserContext, UserContext>();
+            services.AddScoped<IAuthTokenService, AuthTokenService>();
         }
     }
 }

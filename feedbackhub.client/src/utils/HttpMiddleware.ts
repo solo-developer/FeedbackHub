@@ -2,10 +2,14 @@ import axios from 'axios';
 import { CLIENT_ROLE } from './Constants';
 import { jwtDecode } from 'jwt-decode';
 import { getApplicationId } from './AddContextStore';
+import { isSuccess, parseData } from './HttpResponseParser';
+import { LoginResponseDto } from '../types/account/LoginResponseDto';
+
+const API_BASE_URL = 'https://localhost:7230'; // Your backend API URL here
 
 // Create an Axios instance for all API requests
 const api = axios.create({
-  baseURL: 'https://localhost:7230', // Your backend API URL here
+  baseURL: API_BASE_URL,
   // headers: {
   //   'Content-Type': 'application/json',
   // },
@@ -38,6 +42,38 @@ api.interceptors.request.use(
   }
 );
 
+const endSession = () => {
+  localStorage.removeItem('access_token');
+  localStorage.removeItem('refresh_token');
+  window.location.href = '/login';
+};
+
+const renewSession = async (failedToken: string | undefined): Promise<boolean> => {
+  const accessToken = localStorage.getItem('access_token');
+  const refreshToken = localStorage.getItem('refresh_token');
+  if (!accessToken || !refreshToken) return false;
+
+  // Another request or browser tab already renewed the session.
+  if (failedToken && failedToken !== accessToken) return true;
+
+  try {
+    // Plain axios, so a refused renewal does not come back through these interceptors.
+    const response = await axios.post(`${API_BASE_URL}/account/refresh-token`, { accessToken, refreshToken });
+    if (!isSuccess(response)) return false;
+    const tokens = parseData<LoginResponseDto>(response);
+    localStorage.setItem('access_token', tokens.Token);
+    localStorage.setItem('refresh_token', tokens.RefreshToken);
+    return true;
+  } catch (err) {
+    console.error('Token refresh failed:', err);
+    return false;
+  }
+};
+
+// Each refresh token works once, so renewals run one at a time across requests and tabs.
+const renewSessionOnce = (failedToken: string | undefined): Promise<boolean> =>
+  navigator.locks.request('feedbackhub-session-renewal', () => renewSession(failedToken));
+
 // Response interceptor: Handle 401 Unauthorized errors (token expired or invalid)
 api.interceptors.response.use(
   (response) => {
@@ -46,37 +82,15 @@ api.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
-    // Handle 401 Unauthorized errors (token expired or invalid)
     if (error.response && error.response.status === 401) {
-      const refreshToken = localStorage.getItem('refresh_token');
-      if (refreshToken) {
-        try {
-          // Attempt to refresh the token by calling the refresh-token endpoint
-          const refreshResponse = await axios.post('/account/refresh-token', {
-            refreshToken,
-          });
-
-          const { accessToken, refreshToken: newRefreshToken } = refreshResponse.data;
-
-          // Store new access and refresh tokens
-          localStorage.setItem('access_token', accessToken);
-          localStorage.setItem('refresh_token', newRefreshToken);
-
-          // Retry the original request with the new token
-          originalRequest.headers['Authorization'] = `Bearer ${accessToken}`;
-          return axios(originalRequest); // Retry original request
-
-        } catch (refreshError) {
-          // If refresh fails, remove tokens and redirect to login page
-          console.error('Token refresh failed:', refreshError);
-          localStorage.removeItem('access_token');
-          localStorage.removeItem('refresh_token');
-          window.location.href = '/login';  // Redirect to login page
+      if (!originalRequest._retry) {
+        originalRequest._retry = true;
+        const failedToken = originalRequest.headers?.['Authorization']?.toString().replace('Bearer ', '');
+        if (await renewSessionOnce(failedToken)) {
+          return api(originalRequest); // The request interceptor attaches the new token
         }
-      } else {
-        // If no refresh token, just redirect to login page
-        window.location.href = '/login';
       }
+      endSession();
     }
 
     // Handle 403 Forbidden errors (Access Denied)

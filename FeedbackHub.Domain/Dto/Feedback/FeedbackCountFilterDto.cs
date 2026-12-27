@@ -14,7 +14,7 @@ namespace FeedbackHub.Domain.Dto.Feedback
                 switch (value)
                 {
                     case GroupedDate.today:
-                        FromDate = DateOnly.FromDateTime(DateTime.Today.AddDays(-1));
+                        FromDate = DateOnly.FromDateTime(DateTime.Today);
                         ToDate = DateOnly.FromDateTime(DateTime.Today);
                         break;
                     case GroupedDate.last7:

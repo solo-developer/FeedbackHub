@@ -1,7 +1,7 @@
 ﻿using Ardalis.ApiEndpoints;
 using FeedbackHub.Domain.Exceptions;
-using FeedbackHub.Domain.Helpers;
-using FeedbackHub.Server.Extensions;
+using FeedbackHub.Domain.Services.Interface;
+using FeedbackHub.Server.Services;
 using FeedbackHub.Server.Helpers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -10,39 +10,39 @@ using Serilog;
 namespace FeedbackHub.Server.Endpoints.Attachment
 {
     [Authorize]
-    public class DownloadAttachmentEndpoint : EndpointBaseSync.WithRequest<string>.WithResult<IActionResult>
+    public class DownloadAttachmentEndpoint : EndpointBaseAsync.WithRequest<string>.WithResult<IActionResult>
     {
-        private readonly IFileHelper _fileHelper;
-        public DownloadAttachmentEndpoint(IFileHelper fileHelper)
+        private readonly IAttachmentService _attachmentService;
+        private readonly IUserContext _userContext;
+        public DownloadAttachmentEndpoint(IAttachmentService attachmentService, IUserContext userContext)
         {
-            _fileHelper = fileHelper;
+            _attachmentService = attachmentService;
+            _userContext = userContext;
         }
 
         [HttpGet("/attachments/{identifier}/download")]
-        public override IActionResult Handle(string identifier)
+        public override async Task<IActionResult> HandleAsync(string identifier, CancellationToken cancellationToken = default)
         {
             try
             {
-                var filePath = _fileHelper.GetBasePath();
-
-                var file = Path.Combine(filePath, "feedbacks", identifier);
+                var file = await _attachmentService.GetFilePathAsync(identifier, _userContext.UserId.GetValueOrDefault());
 
                 if (!System.IO.File.Exists(file))
                     return NotFound();
 
                 var contentType = GetContentType(file); // or use a fixed one like "application/octet-stream"
-                var fileBytes = System.IO.File.ReadAllBytes(file);
+                var fileBytes = await System.IO.File.ReadAllBytesAsync(file, cancellationToken);
                 return File(fileBytes, contentType, Path.GetFileName(file));
 
 
             }
-            catch (CustomException ex)
+            catch (CustomException)
             {
-                return BadRequest();
+                return NotFound();
             }
             catch (Exception ex)
             {
-                Log.Error("Failed to get feedbacks", ex);
+                Log.Error(ex, "Failed to download attachment");
             }
             return BadRequest();
         }

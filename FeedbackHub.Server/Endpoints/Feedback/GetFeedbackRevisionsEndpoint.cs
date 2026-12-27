@@ -1,4 +1,5 @@
-﻿using Ardalis.ApiEndpoints;
+﻿using FeedbackHub.Server.Services;
+using Ardalis.ApiEndpoints;
 using Azure.Core;
 using FeedbackHub.Domain.Services.Interface;
 using Microsoft.AspNetCore.Authorization;
@@ -10,9 +11,11 @@ namespace FeedbackHub.Server.Endpoints.Feedback
     public class GetFeedbackRevisionsEndpoint : EndpointBaseAsync.WithRequest<int>.WithResult<IActionResult>
     {
         private readonly IFeedbackService _feedbackService;
-        public GetFeedbackRevisionsEndpoint(IFeedbackService feedbackService)
+        private readonly IUserContext _userContext;
+        public GetFeedbackRevisionsEndpoint(IFeedbackService feedbackService, IUserContext userContext)
         {
             _feedbackService = feedbackService;
+            _userContext = userContext;
         }
 
         [HttpGet("/feedback/{feedbackId}/revisions")]
@@ -20,7 +23,7 @@ namespace FeedbackHub.Server.Endpoints.Feedback
         {
             return await ApiHandler.HandleAsync(async () =>
             {
-                var data = await _feedbackService.GetRevisionsAsync(feedbackId);
+                var data = await _feedbackService.GetRevisionsAsync(feedbackId, _userContext.UserId.GetValueOrDefault());
                 return data;
             }, "Failed to get revisions");
         }

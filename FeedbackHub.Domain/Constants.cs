@@ -16,5 +16,8 @@
         public const string USER_AVATAR_FOLDER = "Avatars";
         public const string FEEDBACK_ATTACHMENTS_FOLDERS = "feedbacks";
 
+        public const string TOKEN_PROVIDER = "JWT";
+        public const string REFRESH_TOKEN_NAME = "RefreshToken";
+
     }
 }

@@ -13,10 +13,12 @@ namespace FeedbackHub.Domain.Services.Implementations
         private const string _feedbackPath = Constants.FEEDBACK_ATTACHMENTS_FOLDERS;
         private readonly IFileHelper _fileHelper;
         private readonly IBaseRepository<Attachment> _attachmentRepo;
-        public AttachmentService(IFileHelper fileHelper, IBaseRepository<Attachment> attachmentRepo)
+        private readonly ITicketAccessService _ticketAccessService;
+        public AttachmentService(IFileHelper fileHelper, IBaseRepository<Attachment> attachmentRepo, ITicketAccessService ticketAccessService)
         {
             _fileHelper = fileHelper;
             _attachmentRepo = attachmentRepo;
+            _ticketAccessService = ticketAccessService;
         }
 
         public async Task SaveAsync(int feedbackId, int createdBy, List<IFormFile> files)
@@ -37,11 +39,19 @@ namespace FeedbackHub.Domain.Services.Implementations
 
         public string GetBasePath() => Path.Combine(_fileHelper.GetBasePath(), _feedbackPath);
 
-        public async Task RemoveAsync(string identifier)
+        public async Task<string> GetFilePathAsync(string identifier, int userId)
+        {
+            var attachment = await _attachmentRepo.FindAsync(a => a.AttachmentIdentifier.Equals(identifier)) ?? throw new ItemNotFoundException("Attachment not found");
+            await _ticketAccessService.EnsureCanAccessAsync(userId, attachment.FeedbackId);
+            return Path.Combine(GetBasePath(), attachment.AttachmentIdentifier);
+        }
+
+        public async Task RemoveAsync(string identifier, int userId)
         {
             using (TransactionScope tx = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
             {
                 var attachment = await _attachmentRepo.FindAsync(a => a.AttachmentIdentifier.Equals(identifier)) ?? throw new ItemNotFoundException("Attachment not found");
+                await _ticketAccessService.EnsureCanAccessAsync(userId, attachment.FeedbackId);
 
                 await _attachmentRepo.DeleteAsync(attachment);
 

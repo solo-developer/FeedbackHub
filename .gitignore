@@ -34,7 +34,6 @@ obj/
 
 # **ASP.NET & Entity Framework**
 appsettings.Development.json
-Migrations/
 
 # **Logs & Temporary Files**
 logs/

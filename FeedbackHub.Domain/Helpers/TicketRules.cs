@@ -8,8 +8,11 @@ namespace FeedbackHub.Domain.Helpers
     {
         public static readonly string[] AdminOnlyFields = { nameof(TrackedField.AssignedTo), nameof(TrackedField.DueDate) };
 
+        /// <summary>Still being worked on, so it can be overdue.</summary>
+        public static bool IsActive(TicketStatus status) => status == TicketStatus.Open || status == TicketStatus.InProgress;
+
         public static bool IsOverdue(TicketStatus status, DateOnly? dueDate, DateOnly today) =>
-            dueDate < today && (status == TicketStatus.Open || status == TicketStatus.InProgress);
+            dueDate < today && IsActive(status);
 
         /// <summary>Same rule as <see cref="IsOverdue"/>, in a form the database can run.</summary>
         public static Expression<Func<Feedback, bool>> OverdueOn(DateOnly today) =>

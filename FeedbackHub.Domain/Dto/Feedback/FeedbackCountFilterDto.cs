@@ -39,6 +39,9 @@ namespace FeedbackHub.Domain.Dto.Feedback
             }
         }
 
+        /// <summary>Limits the figures to one client. Optional.</summary>
+        public int? ClientId { get; set; }
+
         public DateOnly FromDate { get; private set; }
         public DateOnly ToDate { get; private set; }
     }

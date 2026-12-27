@@ -1,4 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faPlus, faTrash } from '@fortawesome/free-solid-svg-icons';
+import RowAction from '../../components/RowAction';
 import GenericTable from '../../components/GenericTable';
 import PagePanel from '../../components/PagePanel';
 import api from '../../utils/HttpMiddleware';
@@ -135,15 +138,7 @@ const FeedbackTypeIndexPage: React.FC = () => {
                 header: 'Action',
                 cell: ({ row }) => (
                     <div>
-                        <span
-                            role="button"
-                            data-bs-toggle="tooltip"
-                            data-bs-placement="top"
-                            title="Delete Feedback Type"
-                            onClick={() => deleteFeedbackType(row.original.Id)}
-                        >
-                            <i className="fas fa-trash text-danger"></i>
-                        </span>
+                        <RowAction icon={faTrash} label="Delete Feedback Type" onClick={() => deleteFeedbackType(row.original.Id)} danger />
                     </div>
                 ),
                 exportable :false
@@ -154,7 +149,7 @@ const FeedbackTypeIndexPage: React.FC = () => {
 
     const headerContent = (
         <div>
-            <button onClick={openModal} className="btn btn-primary btn-sm"><i className='fas fa-plus'></i>&nbsp; Add</button>
+            <button onClick={openModal} className="btn btn-primary btn-sm"><FontAwesomeIcon icon={faPlus} className="me-2" />Add</button>
         </div>
     );
 

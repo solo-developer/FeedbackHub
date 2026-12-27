@@ -350,6 +350,10 @@ namespace FeedbackHub.Domain.Services.Implementations
             {
                 visible = visible.Where(a => a.ApplicationId == dto.ApplicationId);
             }
+            if (dto.Model.ClientId > 0)
+            {
+                visible = visible.Where(a => a.User.RegistrationRequest.ClientId == dto.Model.ClientId);
+            }
 
             var from = dto.Model.FromDate.ToDateTime(TimeOnly.MinValue);
             var until = dto.Model.ToDate.AddDays(1).ToDateTime(TimeOnly.MinValue);

@@ -8,6 +8,13 @@ import TrendChart from '../../components/TrendChart';
 import InlineLoader from '../../components/InlineLoader';
 
 interface DashboardSummaryProps {
+  title?: string;
+  /** Limits the figures to one client. */
+  clientId?: number;
+  /** Shown beside the title. */
+  action?: React.ReactNode;
+  /** Shown between the status cards and the charts. */
+  children?: React.ReactNode;
   /** Address of the ticket list for a status. */
   statusLink: (status: TicketStatus) => string;
   /** Address of the ticket list for a feedback type, if there is one list for all statuses. */
@@ -21,7 +28,7 @@ interface DashboardSummaryProps {
 const tickets = (count: number) => `${count} ${count === 1 ? 'ticket' : 'tickets'}`;
 
 /** Dashboard shared by admins and clients; the server decides which tickets are counted. */
-const DashboardSummary: React.FC<DashboardSummaryProps> = ({ statusLink, typeLink, reloadKey, ready = true }) => {
+const DashboardSummary: React.FC<DashboardSummaryProps> = ({ title = 'Dashboard', clientId, action, children, statusLink, typeLink, reloadKey, ready = true }) => {
   const [range, setRange] = useState<FilterOption>('last30');
   const [summary, setSummary] = useState<FeedbackSummaryDto>();
   const [hasFailed, setHasFailed] = useState(false);
@@ -31,21 +38,22 @@ const DashboardSummary: React.FC<DashboardSummaryProps> = ({ statusLink, typeLin
     if (!ready) return;
     let isCurrent = true;
     setHasFailed(false);
-    getSummaryAsync(range).then(response => {
+    getSummaryAsync(range, clientId).then(response => {
       if (!isCurrent) return;
       if (response.Success) setSummary(response.Data);
       else setHasFailed(true);
     });
     return () => { isCurrent = false; };
-  }, [range, reloadKey, ready, attempt]);
+  }, [range, clientId, reloadKey, ready, attempt]);
 
+  const ofClient = clientId ? `&client=${clientId}` : '';
   const withDates = (address: string) => `${address}${address.includes('?') ? '&' : '?'}from=${summary?.FromDate}&to=${summary?.ToDate}`;
   const count = (status: TicketStatus) => summary?.Statuses.find(s => s.Status === status)?.Count ?? 0;
   const mostOfAType = Math.max(1, ...(summary?.Types.map(t => t.Count) ?? []));
 
   return (
     <>
-      <div className="fh-page-head"><h1>Dashboard</h1></div>
+      <div className="fh-page-head"><h1>{title}</h1>{action}</div>
 
       {hasFailed ? (
         <div className="card"><div className="fh-empty">
@@ -56,8 +64,8 @@ const DashboardSummary: React.FC<DashboardSummaryProps> = ({ statusLink, typeLin
         <div className="d-grid gap-3">
           {summary.UnassignedCount != null && summary.OverdueCount != null && (
             <div className="fh-attention">
-              <Link to="/admin/feedbacks?overdue=1" className={summary.OverdueCount ? '' : 'clear'}>{summary.OverdueCount ? `${tickets(summary.OverdueCount)} overdue` : 'Nothing overdue'}</Link>
-              <Link to="/admin/feedbacks?status=1&assignee=none" className={summary.UnassignedCount ? '' : 'clear'}>{summary.UnassignedCount ? `${tickets(summary.UnassignedCount)} open without an assignee` : 'Every open ticket has an assignee'}</Link>
+              <Link to={`/admin/feedbacks?overdue=1${ofClient}`} className={summary.OverdueCount ? '' : 'clear'}>{summary.OverdueCount ? `${tickets(summary.OverdueCount)} overdue` : 'Nothing overdue'}</Link>
+              <Link to={`/admin/feedbacks?status=1&assignee=none${ofClient}`} className={summary.UnassignedCount ? '' : 'clear'}>{summary.UnassignedCount ? `${tickets(summary.UnassignedCount)} open without an assignee` : 'Every open ticket has an assignee'}</Link>
             </div>
           )}
 
@@ -69,6 +77,8 @@ const DashboardSummary: React.FC<DashboardSummaryProps> = ({ statusLink, typeLin
               </Link>
             ))}
           </div>
+
+          {children}
 
           <div className="fh-period">
             <h2>Activity</h2>

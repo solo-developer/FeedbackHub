@@ -1,4 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faPlus, faTrash } from '@fortawesome/free-solid-svg-icons';
+import RowAction from '../../components/RowAction';
 import GenericTable from '../../components/GenericTable';
 import PagePanel from '../../components/PagePanel';
 import { useToast } from '../../contexts/ToastContext';
@@ -184,15 +187,7 @@ const ApplicationIndexPage: React.FC = () => {
                 exportable:false,
                 cell: ({ row }) => (
                     <div>
-                         <span
-                                role="button"
-                                data-bs-toggle="tooltip"
-                                data-bs-placement="top"
-                                title="Delete Application"
-                                onClick={() => deleteApplication(row.original.Id)}
-                            >
-                               <i className="fas fa-trash text-danger"></i>
-                            </span>
+                         <RowAction icon={faTrash} label="Delete Application" onClick={() => deleteApplication(row.original.Id)} danger />
                     </div>
                 ),
             }
@@ -202,7 +197,7 @@ const ApplicationIndexPage: React.FC = () => {
 
     const headerContent = (
         <div>
-            <button onClick={openModal} className="btn btn-primary btn-sm"><i className='fas fa-plus'></i>&nbsp; Add</button>
+            <button onClick={openModal} className="btn btn-primary btn-sm"><FontAwesomeIcon icon={faPlus} className="me-2" />Add</button>
         </div>
     );
 

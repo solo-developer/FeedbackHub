@@ -1,4 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faBan, faPenToSquare, faPlus } from '@fortawesome/free-solid-svg-icons';
+import RowAction from '../../components/RowAction';
 import GenericTable from '../../components/GenericTable';
 import PagePanel from '../../components/PagePanel';
 import api from '../../utils/HttpMiddleware';
@@ -212,26 +215,9 @@ const ClientOrganizationIndexPage: React.FC = () => {
                 cell: ({ row }: any) => (
                     <div>
 
-                        <span
-                            className='me-2'
-                            role="button"
-                            data-bs-toggle="tooltip"
-                            data-bs-placement="top"
-                            title="Edit Client"
-                            onClick={() => editClientButtonClicked(row.original.Id)}
-                        >
-                            <i className="fas fa-edit text-primary"></i>
-                        </span>
+                        <RowAction icon={faPenToSquare} label="Edit Client" onClick={() => editClientButtonClicked(row.original.Id)} />
 
-                        <span
-                            role="button"
-                            data-bs-toggle="tooltip"
-                            data-bs-placement="top"
-                            title="Disable Client"
-                            onClick={() => disableClient(row.original.Id)}
-                        >
-                            <i className="fas fa-ban text-danger"></i>
-                        </span>
+                        <RowAction icon={faBan} label="Disable Client" onClick={() => disableClient(row.original.Id)} danger />
 
 
                     </div>
@@ -248,7 +234,7 @@ const ClientOrganizationIndexPage: React.FC = () => {
     const headerContent = (
         <div>
             <button onClick={openModal} className="btn btn-primary btn-sm">
-                <i className='fas fa-plus'></i>&nbsp; Add
+                <FontAwesomeIcon icon={faPlus} className="me-2" />Add
             </button>
         </div>
     );

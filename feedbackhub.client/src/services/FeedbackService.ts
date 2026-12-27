@@ -165,9 +165,9 @@ export const saveFeedbackAttachments = async (dto: FormData): Promise<ServiceRes
     }
 };
 
-export const getSummaryAsync = async (dateRange: FilterOption): Promise<ServiceResponseType<FeedbackSummaryDto>> => {
+export const getSummaryAsync = async (dateRange: FilterOption, clientId?: number): Promise<ServiceResponseType<FeedbackSummaryDto>> => {
     try {
-        const response = await api.get('/feedbacks/summary', { params: { DateRange: dateRange } });
+        const response = await api.get('/feedbacks/summary', { params: { DateRange: dateRange, ClientId: clientId } });
 
         if (isSuccess(response)) {
             return { Success: true, Data: parseData<FeedbackSummaryDto>(response) } as ServiceResponseType<FeedbackSummaryDto>;

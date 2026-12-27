@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { faUserPlus } from '@fortawesome/free-solid-svg-icons';
+import RowAction from '../../components/RowAction';
 import PagePanel from '../../components/PagePanel';
 import GenericTable from '../../components/GenericTable';
 import { useToast } from '../../contexts/ToastContext';
@@ -233,15 +235,7 @@ const RegistrationRequestPage: React.FC = () => {
                     if (!row.original.IsUser) {
                         return (
                             <div>
-                                <span
-                                    role="button"
-                                    data-bs-toggle="tooltip"
-                                    data-bs-placement="top"
-                                    title="Convert to User"
-                                    onClick={() => convertToUserClicked(row.original)}
-                                >
-                                    <i className="fas fa-exchange text-primary"></i>
-                                </span>
+                                <RowAction icon={faUserPlus} label="Convert to User" onClick={() => convertToUserClicked(row.original)} />
                             </div>
                         );
                     }

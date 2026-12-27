@@ -219,7 +219,7 @@ const GenericTable = forwardRef(<T extends object>(
           typeof col.exportValue === 'function'
             ? col.exportValue(row)
             : row[key];
-        exportRow[col.header ?? col.id] = value;
+        exportRow[col.exportHeader ?? col.header ?? col.id] = value;
       });
       exportRows.push(exportRow);
     });

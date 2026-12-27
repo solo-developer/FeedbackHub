@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faPlus } from '@fortawesome/free-solid-svg-icons';
 import { useToast } from '../../contexts/ToastContext';
 import PagePanel from '../../components/PagePanel';
 import AdminAccessPicker from '../../components/AdminAccessPicker';
@@ -136,7 +138,7 @@ const NewAdminUserPage: React.FC = () => {
             </div>
           </div>
 
-          <button type="submit" className="btn btn-primary"><i className="fas fa-plus"></i>&nbsp; Submit</button>
+          <button type="submit" className="btn btn-primary"><FontAwesomeIcon icon={faPlus} className="me-2" />Submit</button>
         </form>
       </div>
     </PagePanel>

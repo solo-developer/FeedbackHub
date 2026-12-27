@@ -1,4 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faKey, faLock, faPlus, faRotateLeft, faTrash } from '@fortawesome/free-solid-svg-icons';
+import RowAction from '../components/RowAction';
 import PagePanel from '../components/PagePanel';
 import GenericTable from '../components/GenericTable';
 import { useToast } from '../contexts/ToastContext';
@@ -309,55 +312,17 @@ const UsersPage: React.FC<UsersPageProps> = ({ userType }) => {
                     return (
                         <div className="d-flex gap-2">
                             {userType == 'Client' &&
-                                <span
-                                    role="button"
-                                    data-bs-toggle="tooltip"
-                                    data-bs-placement="top"
-                                    title="Edit Application Access"
-                                    onClick={() => EditApplicationAccessClicked(row.original.Id)}
-                                >
-                                    <i className="fas fa-lock text-primary"></i>
-                                </span>}
+                                <RowAction icon={faLock} label="Edit Application Access" onClick={() => EditApplicationAccessClicked(row.original.Id)} />}
                             {userType == 'Admin' &&
-                                <span
-                                    role="button"
-                                    title="Edit Access"
-                                    onClick={() => setAdminForAccess(row.original)}
-                                >
-                                    <i className="fas fa-lock text-primary"></i>
-                                </span>}
+                                <RowAction icon={faLock} label="Edit Access" onClick={() => setAdminForAccess(row.original)} />}
                             {row.original.IsDeleted ? (
-                                <span
-                                    role="button"
-                                    data-bs-toggle="tooltip"
-                                    data-bs-placement="top"
-                                    title="Undo Delete"
-                                    onClick={() => UndoDeleteClicked(row.original.Id)}
-                                >
-                                    <i className="fas fa-undo text-primary"></i>
-                                </span>
+                                <RowAction icon={faRotateLeft} label="Undo Delete" onClick={() => UndoDeleteClicked(row.original.Id)} />
                             ) : (
-                                <span
-                                    role="button"
-                                    data-bs-toggle="tooltip"
-                                    data-bs-placement="top"
-                                    title="Delete"
-                                    onClick={() => DeleteClicked(row.original.Id)}
-                                >
-                                    <i className="fas fa-trash-alt text-danger"></i>
-                                </span>
+                                <RowAction icon={faTrash} label="Delete" onClick={() => DeleteClicked(row.original.Id)} danger />
                             )}
 
 
-                            <span
-                                role="button"
-                                data-bs-toggle="tooltip"
-                                data-bs-placement="top"
-                                title="Reset Password"
-                                onClick={() => ResetPasswordClicked(row.original.Id)}
-                            >
-                                <i className="fas fa-key text-warning"></i>
-                            </span>
+                            <RowAction icon={faKey} label="Reset Password" onClick={() => ResetPasswordClicked(row.original.Id)} />
                         </div>
                     );
                 }
@@ -371,7 +336,7 @@ const UsersPage: React.FC<UsersPageProps> = ({ userType }) => {
 
     const headerContent = (
         <div>
-            <button onClick={() => { navigate('/admin/users/new') }} className="btn btn-primary btn-sm"><i className='fas fa-plus'></i>&nbsp; Add</button>
+            <button onClick={() => { navigate('/admin/users/new') }} className="btn btn-primary btn-sm"><FontAwesomeIcon icon={faPlus} className="me-2" />Add</button>
         </div>
     );
 

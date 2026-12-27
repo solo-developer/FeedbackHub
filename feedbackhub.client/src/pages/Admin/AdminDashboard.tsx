@@ -12,6 +12,8 @@ import NewAdminUserPage from './NewAdminUser';
 import AdminFeedbackListPage from './AdminFeedbackList';
 import AdminLayout from './AdminLayout';
 import LandingPage from './LandingPage';
+import ClientOverviewPage from './ClientOverview';
+import ClientOverviewDetailPage from './ClientOverviewDetail';
 
 const AdminDashboard = () => {
 
@@ -21,6 +23,8 @@ const AdminDashboard = () => {
         <Route path="board" element={<Board type='board'  key="board"/>} />
         <Route path="backlog" element={<Board type='backlog'  key="backlog" />} />
         <Route path="dashboard" element={<LandingPage />} />
+        <Route path="client-overview" element={<ClientOverviewPage />} />
+        <Route path="client-overview/:id" element={<ClientOverviewDetailPage />} />
         <Route path="feedbacks" element={<AdminFeedbackListPage key="all" />} />
         <Route path="my-tickets" element={<AdminFeedbackListPage key="mine" assignedToMe />} />
         <Route path="feedback-type" element={<FeedbackTypeIndexPage />} />

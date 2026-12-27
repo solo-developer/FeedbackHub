@@ -110,12 +110,30 @@ namespace FeedbackHub.Domain.Services.Implementations
                 queryable = queryable.Where(a => a.TicketId.ToString() == normalisedSearch || a.Title.ToLower().Contains(normalisedSearch));
             }
 
+            return await GetPageAsync(queryable, viewer, request.Model.Skip, request.Model.Take, request.Model.IsForExport);
+        }
+
+        public async Task<PaginatedDataResponseDto<FeedbackBasicDetailDto>> SearchAsync(GenericDto<TicketSearchDto> request)
+        {
+            var viewer = await _ticketAccessService.GetViewerAsync(request.LoggedInUserId);
+            var queryable = _repo.GetQueryable().Where(viewer.CanView());
+            if (!viewer.IsAdmin)
+            {
+                queryable = queryable.Where(a => a.ApplicationId == request.ApplicationId);
+            }
+            queryable = queryable.Where(TicketQuery.Parse(request.Model.Query, viewer, DateOnly.FromDateTime(DateTime.Today)));
+
+            return await GetPageAsync(queryable, viewer, request.Model.Skip, request.Model.Take, request.Model.IsForExport);
+        }
+
+        private async Task<PaginatedDataResponseDto<FeedbackBasicDetailDto>> GetPageAsync(IQueryable<Feedback> queryable, TicketViewer viewer, int skip, int take, bool isForExport)
+        {
             var totalCount = await queryable.CountAsync();
 
             queryable = queryable.OrderByDescending(a => a.ModifiedDate);
-            if (!request.Model.IsForExport)
+            if (!isForExport)
             {
-                queryable = queryable.Skip(request.Model.Skip).Take(request.Model.Take);
+                queryable = queryable.Skip(skip).Take(take);
             }
 
             var feedbacks = await queryable.Select(MapToFeedbackBasicDetail(viewer.IsAdmin)).ToListAsync();

@@ -31,9 +31,9 @@ namespace FeedbackHub.Tests
         public static TicketViewer AdminViewer(int id, bool canViewAll, params ClientApplication[] accesses) =>
             new() { UserId = id, IsAdmin = true, CanViewAllTickets = canViewAll, Accesses = accesses.ToList() };
 
-        private static T New<T>() where T : class => (T)RuntimeHelpers.GetUninitializedObject(typeof(T));
+        public static T New<T>() where T : class => (T)RuntimeHelpers.GetUninitializedObject(typeof(T));
 
-        private static void Set<T>(T target, string property, object? value) where T : class =>
+        public static void Set<T>(T target, string property, object? value) where T : class =>
             typeof(T).GetProperty(property)!.SetValue(target, value);
     }
 }

@@ -10,6 +10,9 @@ namespace FeedbackHub.Domain.Services.Interface
 
         Task<PaginatedDataResponseDto<FeedbackBasicDetailDto>> GetAsync<TFilterDto>(GenericDto<TFilterDto> request) where TFilterDto: FeedbackFilterDto;
 
+        /// <summary>Tickets matching a typed search. Clients search within the selected application.</summary>
+        Task<PaginatedDataResponseDto<FeedbackBasicDetailDto>> SearchAsync(GenericDto<TicketSearchDto> request);
+
         Task<FeedbackDetailDto> GetByIdAsync(int id, int userId);
         Task<FeedbackBasicDetailDto> GetByTicketIdAsync(int ticketId, int userId);
 

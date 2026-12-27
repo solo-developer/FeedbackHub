@@ -10,6 +10,7 @@ import UsersPage from '../Users';
 import Board from './Board';
 import NewAdminUserPage from './NewAdminUser';
 import AdminFeedbackListPage from './AdminFeedbackList';
+import TicketSearchPage from '../Shared/Feedback/TicketSearch';
 import AdminLayout from './AdminLayout';
 import LandingPage from './LandingPage';
 import ClientOverviewPage from './ClientOverview';
@@ -27,6 +28,7 @@ const AdminDashboard = () => {
         <Route path="client-overview/:id" element={<ClientOverviewDetailPage />} />
         <Route path="feedbacks" element={<AdminFeedbackListPage key="all" />} />
         <Route path="my-tickets" element={<AdminFeedbackListPage key="mine" assignedToMe />} />
+        <Route path="search" element={<TicketSearchPage isAdmin />} />
         <Route path="feedback-type" element={<FeedbackTypeIndexPage />} />
         <Route path="registration-requests" element={<RegistrationRequestPage />} />
         <Route path="clients" element={<ClientOrganizationIndexPage />} />

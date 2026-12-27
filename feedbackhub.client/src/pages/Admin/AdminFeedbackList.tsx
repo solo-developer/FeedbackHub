@@ -1,26 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { AdminFeedbackFilterDto } from '../../types/feedback/FeedbackFilterDto';
 import { FeedbackBasicDetailDto } from '../../types/feedback/FeedbackBasicDetailDto';
 import PagePanel from '../../components/PagePanel';
 import GenericTable from '../../components/GenericTable';
-import Avatar from '../../components/Avatar';
 import ListFilters, { FilterField } from '../../components/ListFilters';
-import { DueDateLabel, PriorityBadge, StatusBadge } from '../../components/TicketBadges';
-import { getAssigneeOptionsAsync, getForAdminAsync } from '../../services/FeedbackService';
-import { fetchApplications } from '../../services/ApplicationService';
-import { getAllFeedbackTypesAsync } from '../../services/FeedbackTypeService';
-import { fetchClients } from '../../services/ClientService';
-import { getUserOptions } from '../../services/UserService';
+import { adminTicketColumns } from '../../components/ticketColumns';
+import { getForAdminAsync } from '../../services/FeedbackService';
 import { useToast } from '../../contexts/ToastContext';
-import { ServiceResponseType } from '../../types/ServiceResponseType';
-import { TICKET_STATUS_ORDER, TicketStatus, TicketStatusLabels } from '../../types/feedback/TicketStatus';
-import { TicketPriority, TicketPriorityLabels } from '../../types/feedback/TicketPriority';
+import { TICKET_STATUS_ORDER, TicketStatusLabels } from '../../types/feedback/TicketStatus';
+import { TicketPriority } from '../../types/feedback/TicketPriority';
 import { EnumToDropdownOptions } from '../../utils/EnumHelper';
-import { formatDate, formatToCustomDateTime } from '../../utils/DateHelper';
+import { useTicketOptions } from '../../utils/useTicketOptions';
 import { useUrlFilters } from '../../utils/useUrlFilters';
-
-type Option = { value: number; label: string };
 
 const STATUS_OPTIONS = TICKET_STATUS_ORDER.map(status => ({ value: status, label: TicketStatusLabels[status] }));
 const PRIORITY_OPTIONS = EnumToDropdownOptions(TicketPriority);
@@ -30,25 +22,11 @@ const AdminFeedbackListPage: React.FC<{ assignedToMe?: boolean }> = ({ assignedT
   const { showToast } = useToast();
   const filters = useUrlFilters();
 
-  const [options, setOptions] = useState<Record<'types' | 'clients' | 'applications' | 'users' | 'assignees', Option[]>>({ types: [], clients: [], applications: [], users: [], assignees: [] });
+  const options = useTicketOptions(['types', 'clients', 'applications', 'users', ...(assignedToMe ? [] : ['assignees' as const])]);
   const [data, setData] = useState<FeedbackBasicDetailDto[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const latestRequest = useRef(0);
-
-  useEffect(() => {
-    const load = async <T,>(name: keyof typeof options, request: Promise<ServiceResponseType<T[]>>, toOption: (item: T) => Option) => {
-      const response = await request;
-      if (response.Success) setOptions(current => ({ ...current, [name]: response.Data.map(toOption) }));
-      else showToast(response.Message, response.ResponseType);
-    };
-
-    load('types', getAllFeedbackTypesAsync(), t => ({ value: t.Id, label: t.Type }));
-    load('clients', fetchClients(), c => ({ value: c.Id, label: c.Name }));
-    load('applications', fetchApplications(), a => ({ value: a.Id, label: a.Name }));
-    load('users', getUserOptions(true), u => ({ value: u.Value, label: u.Label }));
-    if (!assignedToMe) load('assignees', getAssigneeOptionsAsync(), u => ({ value: u.Value, label: u.Label }));
-  }, []);
 
   const request: AdminFeedbackFilterDto = {
     Take: filters.pageSize,
@@ -92,44 +70,6 @@ const AdminFeedbackListPage: React.FC<{ assignedToMe?: boolean }> = ({ assignedT
     return [];
   };
 
-  const columns = React.useMemo(() => [
-    { id: 'TicketId', header: 'Ticket Id', exportOnly: true, exportValue: (row: FeedbackBasicDetailDto) => `#${row.TicketId}` },
-    { id: 'CreatedBy', header: 'Raised By', exportOnly: true },
-    { id: 'CreatedDate', header: 'Raised Date', exportOnly: true, exportValue: (row: FeedbackBasicDetailDto) => formatToCustomDateTime(row.CreatedDate.toString()) },
-    { id: 'FeedbackType', header: 'Type', exportOnly: true },
-    { id: 'Client', header: 'Client', exportOnly: true },
-    { id: 'Application', header: 'Application', exportOnly: true },
-    { id: 'Title', header: 'Title', exportOnly: true },
-    {
-      id: 'Ticket',
-      header: 'Ticket',
-      exportable: false,
-      cell: ({ row: { original: ticket } }: any) => (
-        <>
-          <Link to={`/feedback/${ticket.Id}`} className="fh-ticket-title">{ticket.Title}</Link>
-          <span className="fh-sub">#{ticket.TicketId} · {ticket.FeedbackType} · {ticket.Client}, {ticket.Application}</span>
-        </>
-      ),
-    },
-    { id: 'Status', header: 'Status', cell: ({ row }: any) => <StatusBadge status={row.original.Status} />, exportValue: (row: any) => TicketStatusLabels[row.Status as TicketStatus] },
-    { id: 'Priority', header: 'Priority', cell: ({ row }: any) => <PriorityBadge priority={row.original.Priority} />, exportValue: (row: any) => TicketPriorityLabels[row.Priority as TicketPriority] },
-    {
-      id: 'AssignedTo',
-      header: 'Assignee',
-      cell: ({ row }: any) => row.original.AssignedTo
-        ? <span className="d-inline-flex align-items-center gap-2"><Avatar name={row.original.AssignedTo} small />{row.original.AssignedTo}</span>
-        : <span className="text-secondary">Unassigned</span>,
-      exportValue: (row: any) => row.AssignedTo ?? 'Unassigned',
-    },
-    { id: 'DueDate', header: 'Due', cell: ({ row }: any) => <DueDateLabel dueDate={row.original.DueDate} isOverdue={row.original.IsOverdue} />, exportValue: (row: any) => row.DueDate ?? '' },
-    {
-      id: 'Raised',
-      header: 'Raised',
-      exportable: false,
-      cell: ({ row }: any) => <>{formatDate(row.original.CreatedDate)}<br /><span className="fh-sub">{row.original.CreatedBy}</span></>,
-    },
-  ], []);
-
   const fields: FilterField[] = [
     { key: 'status', label: 'Status', type: 'select', options: STATUS_OPTIONS },
     { key: 'priority', label: 'Priority', type: 'select', options: PRIORITY_OPTIONS },
@@ -147,7 +87,7 @@ const AdminFeedbackListPage: React.FC<{ assignedToMe?: boolean }> = ({ assignedT
     <PagePanel title={assignedToMe ? 'My Tickets' : 'All Feedback'}>
       <GenericTable
         renderFilters={() => <ListFilters filters={filters} fields={fields} />}
-        columns={columns as any}
+        columns={adminTicketColumns as any}
         data={data}
         isLoading={isLoading}
         onRowClick={(row: any) => navigate(`/feedback/${row.Id}`)}

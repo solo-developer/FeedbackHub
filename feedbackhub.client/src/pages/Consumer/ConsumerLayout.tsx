@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { NavDropdown } from 'react-bootstrap';
-import { faBell, faGauge, faPlus } from '@fortawesome/free-solid-svg-icons';
+import { faBell, faGauge, faMagnifyingGlass, faPlus } from '@fortawesome/free-solid-svg-icons';
 import AppShell, { NavSection } from '../../components/AppShell';
 import { useAppSwitcher } from '../../contexts/AppSwitcherContext';
 import { useToast } from '../../contexts/ToastContext';
@@ -14,6 +14,7 @@ const sections: NavSection[] = [
     items: [
       { to: '/consumer/dashboard', label: 'Dashboard', icon: faGauge },
       { to: '/consumer/feedback/new', label: 'New Feedback', icon: faPlus },
+      { to: '/consumer/search', label: 'Search', icon: faMagnifyingGlass },
     ],
   },
   {

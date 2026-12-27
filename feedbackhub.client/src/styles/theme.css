@@ -202,6 +202,15 @@ hr { border-color: var(--fh-line-strong); opacity: 1; }
 .fh-tags button span { margin-left: 0.4rem; }
 .fh-tags .clear { background: none; color: var(--fh-muted); }
 .fh-tags .clear:hover { background: none; text-decoration: underline; }
+.fh-query { flex: 1 1 24rem; display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.fh-query ~ .fh-export { align-self: flex-start; }
+.fh-query > div { position: relative; flex: 1 1 14rem; }
+.fh-query-error { flex: 1 0 100%; margin: 0; color: var(--bs-danger); }
+.fh-suggestions { position: absolute; z-index: 1010; inset: calc(100% + 0.3rem) 0 auto; max-height: 21rem; overflow-y: auto; margin: 0; padding: 0.4rem; list-style: none; background: var(--fh-surface); border: 1px solid var(--fh-line); border-radius: var(--fh-radius-sm); box-shadow: var(--fh-shadow-lift); }
+.fh-suggestions li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.4rem 0.6rem; border-radius: 0.4rem; cursor: pointer; }
+.fh-suggestions li:hover, .fh-suggestions li[aria-selected='true'] { background: var(--fh-blue-soft); }
+.fh-suggestions code, .fh-query-help code { color: var(--fh-muted); }
+.fh-query-help { order: 2; flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 1rem; }
 .fh-row-link { cursor: pointer; }
 .fh-row-link td:last-child { white-space: nowrap; }
 .fh-ticket-title { display: block; font-weight: 600; color: var(--fh-ink); max-width: 26rem; overflow-wrap: anywhere; }

@@ -21,3 +21,10 @@ export interface AdminFeedbackFilterDto extends FeedbackFilterDto {
     Unassigned?: boolean;
     Overdue?: boolean;
 }
+
+export interface TicketSearchDto {
+    Query: string;
+    Skip: number;
+    Take: number;
+    IsForExport?: boolean;
+}

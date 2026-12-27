@@ -5,7 +5,7 @@ import { FeedbackAttachmentDto } from '../types/feedback/FeedbackAttachmentDto';
 import { FeedbackBasicDetailDto, FeedbackDto } from '../types/feedback/FeedbackBasicDetailDto';
 import { FeedbackCommentDto } from '../types/feedback/FeedbackCommentDto';
 import { FeedbackSummaryDto } from "../types/feedback/FeedbackSummary";
-import { AdminFeedbackFilterDto, FeedbackFilterDto } from '../types/feedback/FeedbackFilterDto';
+import { AdminFeedbackFilterDto, FeedbackFilterDto, TicketSearchDto } from '../types/feedback/FeedbackFilterDto';
 import { FeedbackLinkDto } from '../types/feedback/FeedbackLinkDto';
 import { FeedbackRevisionDto } from '../types/feedback/FeedbackRevisionDto';
 import { FeedbackStatusUpdateDto } from '../types/feedback/FeedbackStatusUpdateDto';
@@ -70,6 +70,21 @@ export const getForAdminAsync = async (dto: AdminFeedbackFilterDto, isForExport:
     }
 };
 
+/** Tickets matching a typed search, such as "status:open priority:high,critical". */
+export const searchTicketsAsync = async (dto: TicketSearchDto): Promise<ServiceResponseType<PaginatedDataResponseDto<FeedbackBasicDetailDto>>> => {
+    try {
+        const response = await api.post('/feedbacks/search', dto);
+
+        if (isSuccess(response)) {
+            return { Success: true, Data: parseData<PaginatedDataResponseDto<FeedbackBasicDetailDto>>(response) } as ServiceResponseType<PaginatedDataResponseDto<FeedbackBasicDetailDto>>;
+        }
+        else {
+            return { Success: false, ResponseType: parseResponseType(response), Message: parseMessage(response) } as ServiceResponseType<PaginatedDataResponseDto<FeedbackBasicDetailDto>>;
+        }
+    } catch (err) {
+        return { Success: false, Message: 'Failed to search tickets', ResponseType: 'error' };
+    }
+};
 
 export const getFeedbackByIdAsync = async (id: number): Promise<ServiceResponseType<FeedbackDto>> => {
     try {

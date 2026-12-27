@@ -1,3 +1,4 @@
+using FeedbackHub.Domain.Helpers;
 using System.Linq.Expressions;
 
 namespace FeedbackHub.Domain.Dto
@@ -32,8 +33,7 @@ namespace FeedbackHub.Domain.Dto
         {
             if (SeesEverything) return a => true;
 
-            var ticket = Expression.Parameter(typeof(Entities.Feedback), "a");
-            Expression body = Expression.Constant(false);
+            Expression<Func<Entities.Feedback, bool>> canView = a => false;
             foreach (var group in Accesses.Where(a => IsAdmin || a.ClientId == ClientId).GroupBy(a => a.ClientId))
             {
                 var clientId = group.Key;
@@ -42,16 +42,9 @@ namespace FeedbackHub.Domain.Dto
                     a.User.RegistrationRequest != null
                     && a.User.RegistrationRequest.ClientId == clientId
                     && applicationIds.Contains(a.ApplicationId);
-                body = Expression.OrElse(body, new ReplaceParameter(ofClient.Parameters[0], ticket).Visit(ofClient.Body));
+                canView = canView.Or(ofClient);
             }
-            return Expression.Lambda<Func<Entities.Feedback, bool>>(body, ticket);
-        }
-
-        private sealed class ReplaceParameter : ExpressionVisitor
-        {
-            private readonly ParameterExpression _from, _to;
-            public ReplaceParameter(ParameterExpression from, ParameterExpression to) => (_from, _to) = (from, to);
-            protected override Expression VisitParameter(ParameterExpression node) => node == _from ? _to : node;
+            return canView;
         }
     }
 }

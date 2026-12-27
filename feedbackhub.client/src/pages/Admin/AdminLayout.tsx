@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  faBuilding, faChartColumn, faCubes, faEnvelope, faGauge, faInbox, faPauseCircle, faTableColumns, faTags, faUserCheck, faUserPlus, faUsers, faUserShield,
+  faBuilding, faChartColumn, faCubes, faEnvelope, faGauge, faInbox, faMagnifyingGlass, faPauseCircle, faTableColumns, faTags, faUserCheck, faUserPlus, faUsers, faUserShield,
 } from '@fortawesome/free-solid-svg-icons';
 import AppShell, { NavSection } from '../../components/AppShell';
 
@@ -11,6 +11,7 @@ const sections: NavSection[] = [
       { to: '/admin/client-overview', label: 'Client Overview', icon: faChartColumn },
       { to: '/admin/my-tickets', label: 'My Tickets', icon: faUserCheck },
       { to: '/admin/feedbacks', label: 'All Feedback', icon: faInbox },
+      { to: '/admin/search', label: 'Search', icon: faMagnifyingGlass },
       { to: '/admin/board', label: 'Board', icon: faTableColumns },
       { to: '/admin/backlog', label: 'Backlog', icon: faPauseCircle },
     ],

@@ -38,6 +38,7 @@ namespace FeedbackHub.Infrastructure.Context
             builder.ApplyConfiguration(new UserFeedbackEmailSubscriptionConfiguration());
             builder.ApplyConfiguration(new UserSubscribedFeedbackTypeNotificationConfiguration());
             builder.ApplyConfiguration(new UserNotificationTriggerStateConfiguration());
+            builder.ApplyConfiguration(new UserSessionConfiguration());
             base.OnModelCreating(builder);           
         }
 
@@ -59,6 +60,7 @@ namespace FeedbackHub.Infrastructure.Context
         public DbSet<UserDetail> UserDetails { get; set; }
         public DbSet<UserFeedbackEmailSubscription> UserFeedbackEmailSubscriptions { get; set; }
         public DbSet<UserNotificationTriggerState> UserNotificationTriggerStates { get; set; }
+        public DbSet<UserSession> UserSessions { get; set; }
         public DbSet<UserSubscribedFeedbackTypeNotification> UserSubscribedFeedbackTypeNotifications { get; set; }
        
     }

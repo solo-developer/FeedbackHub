@@ -19,17 +19,19 @@ namespace FeedbackHub.Domain.Services.Implementations
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly IBaseRepository<UserDetail> _userRepo;
         private readonly IUserService _userService;
+        private readonly IUserSessionRepository _sessionRepo;
         private readonly IApplicationInfoProvider _applicationInfoProvider;
         private readonly IEmailContentComposer _emailContentComposer;
         private readonly IEmailSenderService _emailSenderService;
         private readonly IMemoryCache _cache;
         private readonly ILogger<PasswordResetService> _logger;
 
-        public PasswordResetService(UserManager<ApplicationUser> userManager, IBaseRepository<UserDetail> userRepo, IUserService userService, IApplicationInfoProvider applicationInfoProvider, IEmailContentComposer emailContentComposer, IEmailSenderService emailSenderService, IMemoryCache cache, ILogger<PasswordResetService> logger)
+        public PasswordResetService(UserManager<ApplicationUser> userManager, IBaseRepository<UserDetail> userRepo, IUserService userService, IUserSessionRepository sessionRepo, IApplicationInfoProvider applicationInfoProvider, IEmailContentComposer emailContentComposer, IEmailSenderService emailSenderService, IMemoryCache cache, ILogger<PasswordResetService> logger)
         {
             _userManager = userManager;
             _userRepo = userRepo;
             _userService = userService;
+            _sessionRepo = sessionRepo;
             _applicationInfoProvider = applicationInfoProvider;
             _emailContentComposer = emailContentComposer;
             _emailSenderService = emailSenderService;
@@ -84,7 +86,7 @@ namespace FeedbackHub.Domain.Services.Implementations
             }
 
             // Signs out other devices, and lets the user in at once if failed attempts had paused the account.
-            await _userManager.RemoveAuthenticationTokenAsync(user, Constants.TOKEN_PROVIDER, Constants.REFRESH_TOKEN_NAME);
+            await _sessionRepo.EndAllAsync(user.Id);
             await _userManager.SetLockoutEndDateAsync(user, null);
             await _userManager.ResetAccessFailedCountAsync(user);
         }

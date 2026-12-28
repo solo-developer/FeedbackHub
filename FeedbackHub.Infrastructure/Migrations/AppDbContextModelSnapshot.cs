@@ -768,6 +768,36 @@ namespace FeedbackHub.Infrastructure.Migrations
                     b.ToTable("UserNotificationTriggerStates");
                 });
 
+            modelBuilder.Entity("FeedbackHub.Domain.Entities.UserSession", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AppUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(44)
+                        .HasColumnType("nvarchar(44)")
+                        .UseCollation("Latin1_General_BIN2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppUserId");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.ToTable("UserSessions");
+                });
+
             modelBuilder.Entity("FeedbackHub.Domain.Entities.UserSubscribedFeedbackTypeNotification", b =>
                 {
                     b.Property<int>("Id")
@@ -1152,6 +1182,17 @@ namespace FeedbackHub.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Subscription");
+                });
+
+            modelBuilder.Entity("FeedbackHub.Domain.Entities.UserSession", b =>
+                {
+                    b.HasOne("FeedbackHub.Domain.Entities.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("AppUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("FeedbackHub.Domain.Entities.UserSubscribedFeedbackTypeNotification", b =>

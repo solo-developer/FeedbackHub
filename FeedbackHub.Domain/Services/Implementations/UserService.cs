@@ -22,8 +22,9 @@ namespace FeedbackHub.Domain.Services.Implementations
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly IFileHelper _fileHelper;
         private readonly IBaseRepository<UserApplicationAccess> _userApplicationAccessRepo;
+        private readonly IUserSessionRepository _sessionRepo;
 
-        public UserService(IBaseRepository<UserDetail> userRepo, IEmailContentComposer emailContentComposer, IEmailSenderService emailSenderService, UserManager<ApplicationUser> userManager, IFileHelper fileHelper, IBaseRepository<UserApplicationAccess> userApplicationAccessRepo)
+        public UserService(IBaseRepository<UserDetail> userRepo, IEmailContentComposer emailContentComposer, IEmailSenderService emailSenderService, UserManager<ApplicationUser> userManager, IFileHelper fileHelper, IBaseRepository<UserApplicationAccess> userApplicationAccessRepo, IUserSessionRepository sessionRepo)
         {
             _userRepo = userRepo;
             _emailContentComposerService = emailContentComposer;
@@ -31,6 +32,7 @@ namespace FeedbackHub.Domain.Services.Implementations
             _userManager = userManager;
             _fileHelper = fileHelper;
             _userApplicationAccessRepo = userApplicationAccessRepo;
+            _sessionRepo = sessionRepo;
         }
 
         public async Task ChangePasswordAsync(GenericDto<ChangePasswordDto> dto)
@@ -48,7 +50,8 @@ namespace FeedbackHub.Domain.Services.Implementations
                 {
                     throw new CustomException(updatePassword.Errors.FirstOrDefault().Description);
                 }
-                await EndSessionsAsync(userDetail.ApplicationUser);
+                // Without this, someone holding an old refresh token could stay signed in after a password change.
+                await _sessionRepo.EndAllAsync(userDetail.AppUserId);
                 tx.Complete();
             }
         }
@@ -225,10 +228,6 @@ namespace FeedbackHub.Domain.Services.Implementations
 
             return userProfile;
         }
-
-        // Without this, someone holding an old refresh token could stay signed in after a password change.
-        private Task EndSessionsAsync(ApplicationUser user) =>
-            _userManager.RemoveAuthenticationTokenAsync(user, Constants.TOKEN_PROVIDER, Constants.REFRESH_TOKEN_NAME);
 
         public async Task UndoDeleteAsync(int id)
         {

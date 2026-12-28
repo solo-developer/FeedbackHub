@@ -1,5 +1,5 @@
-using FeedbackHub.Domain;
 using FeedbackHub.Domain.Entities;
+using FeedbackHub.Domain.Repositories.Interface;
 using FeedbackHub.Domain.Services.Interface;
 using FeedbackHub.Server.Models;
 using Microsoft.AspNetCore.Identity;
@@ -16,24 +16,22 @@ namespace FeedbackHub.Server.Services
     {
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly IUserService _userService;
+        private readonly IUserSessionRepository _sessionRepo;
         private readonly JwtSettings _jwtSettings;
 
-        public AuthTokenService(UserManager<ApplicationUser> userManager, IUserService userService, IOptions<JwtSettings> jwtSettings)
+        public AuthTokenService(UserManager<ApplicationUser> userManager, IUserService userService, IUserSessionRepository sessionRepo, IOptions<JwtSettings> jwtSettings)
         {
             _userManager = userManager;
             _userService = userService;
+            _sessionRepo = sessionRepo;
             _jwtSettings = jwtSettings.Value;
         }
 
         public async Task<AuthTokens> IssueAsync(ApplicationUser user)
         {
             var accessToken = await GenerateJwtTokenAsync(user);
-            var refreshToken = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
-
-            // Only a hash is stored, so a database leak does not expose usable tokens.
-            var expiresAt = DateTimeOffset.UtcNow.AddDays(_jwtSettings.RefreshTokenExpiryDays).ToUnixTimeSeconds();
-            await _userManager.SetAuthenticationTokenAsync(user, Constants.TOKEN_PROVIDER, Constants.REFRESH_TOKEN_NAME, $"{Hash(refreshToken)}|{expiresAt}");
-
+            var refreshToken = NewRefreshToken();
+            await _sessionRepo.AddAsync(new UserSession(user.Id, Hash(refreshToken), NewExpiry()));
             return new AuthTokens(accessToken, refreshToken);
         }
 
@@ -48,13 +46,17 @@ namespace FeedbackHub.Server.Services
             var userDetail = await _userService.GetUserDetailByAspUserIdAsync(user.Id);
             if (userDetail is null || !userDetail.CanSignIn) return null;
 
-            var stored = (await _userManager.GetAuthenticationTokenAsync(user, Constants.TOKEN_PROVIDER, Constants.REFRESH_TOKEN_NAME))?.Split('|');
-            if (stored is not { Length: 2 } || !long.TryParse(stored[1], out var expiresAt)) return null;
-            if (DateTimeOffset.UtcNow.ToUnixTimeSeconds() >= expiresAt) return null;
-            if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(stored[0]), Encoding.UTF8.GetBytes(Hash(refreshToken)))) return null;
+            var newRefreshToken = NewRefreshToken();
+            if (!await _sessionRepo.RenewAsync(user.Id, Hash(refreshToken), Hash(newRefreshToken), NewExpiry())) return null;
 
-            return await IssueAsync(user);
+            return new AuthTokens(await GenerateJwtTokenAsync(user), newRefreshToken);
         }
+
+        public Task EndAsync(string refreshToken) => _sessionRepo.EndAsync(Hash(refreshToken));
+
+        private static string NewRefreshToken() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
+
+        private DateTime NewExpiry() => DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpiryDays);
 
         private int? ReadUserId(string accessToken)
         {

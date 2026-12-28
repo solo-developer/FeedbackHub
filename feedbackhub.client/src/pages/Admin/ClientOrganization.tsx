@@ -105,7 +105,7 @@ const ClientOrganizationIndexPage: React.FC = () => {
         const response = await saveClientAsync(dto);
 
         if (response.Success) {
-            showToast('Client saved successfully', response.ResponseType, {
+            showToast('Client saved successfully', 'success', {
                 autoClose: 3000,
                 draggable: true
             });
@@ -123,7 +123,7 @@ const ClientOrganizationIndexPage: React.FC = () => {
         const response = await editClientAsync(dto);
 
         if (response.Success) {
-            showToast('Client updated successfully', response.ResponseType, {
+            showToast('Client updated successfully', 'success', {
                 autoClose: 3000,
                 draggable: true
             });

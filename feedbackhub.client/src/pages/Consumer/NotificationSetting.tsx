@@ -73,7 +73,7 @@ const NotificationSetting: React.FC = () => {
 
             const response = await saveNotificationSettings(subscription);
             if (response.Success) {
-                showToast('Preferences saved successfully', response.ResponseType, {
+                showToast('Preferences saved successfully', 'success', {
                     autoClose: 3000,
                     draggable: true
                 });

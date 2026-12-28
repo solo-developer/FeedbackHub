@@ -47,7 +47,7 @@ const ChangePasswordPage: React.FC = () => {
             const response = await changePasswordAsync(formData);
 
             if (response.Success) {
-                showToast("Password changed successfully", response.ResponseType, {
+                showToast("Password changed successfully", 'success', {
                     autoClose: 3000,
                     draggable: true
                 });

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useToast } from '../../../contexts/ToastContext';
 import { useAppSwitcher } from '../../../contexts/AppSwitcherContext';
 import { getAllFeedbackTypesAsync } from '../../../services/FeedbackTypeService';
@@ -11,15 +11,15 @@ import { clientTicketColumns } from '../../../components/ticketColumns';
 import { FeedbackFilterDto } from '../../../types/feedback/FeedbackFilterDto';
 import { FeedbackTypeDto } from '../../../types/feedbacktype/FeedbackTypeDto';
 import { FeedbackBasicDetailDto } from '../../../types/feedback/FeedbackBasicDetailDto';
-import { TicketStatus, TicketStatusLabels } from '../../../types/feedback/TicketStatus';
+import { ClientStatusLabels, TICKET_STATUS_ORDER } from '../../../types/feedback/TicketStatus';
 import { TicketPriority } from '../../../types/feedback/TicketPriority';
 import { EnumToDropdownOptions } from '../../../utils/EnumHelper';
 import { useUrlFilters } from '../../../utils/useUrlFilters';
 
-const FeedbacksPage: React.FC = () => {
-  const { ticketstatus } = useParams<{ ticketstatus: keyof typeof TicketStatus }>();
-  const status = TicketStatus[ticketstatus as keyof typeof TicketStatus];
+const STATUS_OPTIONS = TICKET_STATUS_ORDER.map(status => ({ value: status, label: ClientStatusLabels[status] }));
 
+/** All tickets of the client in the selected application. */
+const FeedbacksPage: React.FC = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const { selectedApp } = useAppSwitcher();
@@ -41,7 +41,7 @@ const FeedbacksPage: React.FC = () => {
   const request: FeedbackFilterDto = {
     Take: filters.pageSize,
     Skip: (filters.page - 1) * filters.pageSize,
-    Status: status,
+    Status: filters.number('status'),
     FeedbackTypeId: filters.number('type'),
     Priority: filters.number('priority'),
     FromDate: filters.text('from') || undefined,
@@ -60,12 +60,13 @@ const FeedbacksPage: React.FC = () => {
       if (response.Success) {
         setData(response.Data.Data);
         setTotalCount(response.Data.TotalCount);
+        filters.leaveEmptyPage(response.Data);
       } else {
         showToast(response.Message, response.ResponseType);
       }
     };
     load();
-  }, [status, selectedApp, filters.key]);
+  }, [selectedApp, filters.key]);
 
   const getDataForExport = async () => {
     const response = await getAsync(request, true);
@@ -75,6 +76,7 @@ const FeedbacksPage: React.FC = () => {
   };
 
   const fields: FilterField[] = [
+    { key: 'status', label: 'Status', type: 'select', options: STATUS_OPTIONS },
     { key: 'type', label: 'Type', type: 'select', options: feedbackTypes.map(t => ({ value: t.Id, label: t.Type })) },
     { key: 'priority', label: 'Priority', type: 'select', options: EnumToDropdownOptions(TicketPriority) },
     { key: 'from', label: 'Raised from', type: 'date' },
@@ -82,7 +84,7 @@ const FeedbacksPage: React.FC = () => {
   ];
 
   return (
-    <PagePanel title={`${TicketStatusLabels[status]} Feedback`}>
+    <PagePanel title="All Tickets">
       <GenericTable
         renderFilters={() => <ListFilters filters={filters} fields={fields} />}
         columns={clientTicketColumns as any}
@@ -98,7 +100,7 @@ const FeedbacksPage: React.FC = () => {
           onPageChange: page => filters.update({ page }),
           onPageSizeChange: size => filters.update({ size }),
         }}
-        exportProps={{ enableExporting: true, fileName: `${ticketstatus} Feedbacks.xlsx`, getServerExportData: getDataForExport }}
+        exportProps={{ enableExporting: true, fileName: 'Tickets.xlsx', getServerExportData: getDataForExport }}
       />
     </PagePanel>
   );

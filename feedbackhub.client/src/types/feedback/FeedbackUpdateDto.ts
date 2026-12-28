@@ -6,6 +6,8 @@ export interface FeedbackUpdateDto {
     FeedbackTypeId :number;    
     Title: string;
     Status: TicketStatus;
+    /** Why the status changes. Shown to the client. */
+    StatusReason?: string;
     Priority: TicketPriority;
     Description : string;
     /** The version being edited. The server refuses to save over a newer one. */

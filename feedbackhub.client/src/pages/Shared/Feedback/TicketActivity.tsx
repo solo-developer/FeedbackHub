@@ -16,7 +16,11 @@ interface TicketActivityProps {
   feedbackTypes: FeedbackTypeDto[];
   /** Changing this reloads the timeline. */
   reloadKey: string;
+  /** Called after a comment was added. */
+  onCommented?: () => void;
 }
+
+export const COMMENT_BOX_ID = 'new-comment';
 
 type Entry = { at: string; by: string; comment?: FeedbackCommentDto; revision?: FeedbackRevisionDto };
 
@@ -44,7 +48,7 @@ const Change: React.FC<{ field: FeedbackChangedFieldDto; feedbackTypes: Feedback
 };
 
 /** Comments and changes to the ticket in one timeline, newest first. */
-const TicketActivity: React.FC<TicketActivityProps> = ({ feedbackId, canAddInternalNote, feedbackTypes, reloadKey }) => {
+const TicketActivity: React.FC<TicketActivityProps> = ({ feedbackId, canAddInternalNote, feedbackTypes, reloadKey, onCommented }) => {
   const { showToast } = useToast();
   const [entries, setEntries] = useState<Entry[]>();
   const [show, setShow] = useState<'all' | 'comments'>('all');
@@ -77,13 +81,14 @@ const TicketActivity: React.FC<TicketActivityProps> = ({ feedbackId, canAddInter
     setNewComment('');
     setIsInternal(false);
     load();
+    onCommented?.();
   };
 
   const visible = entries?.filter(entry => show === 'all' || entry.comment) ?? [];
 
   return (
     <>
-      <textarea className="form-control" rows={3} aria-label="Comment" placeholder={isInternal ? 'Write a note for your team' : 'Write a comment'} value={newComment} onChange={e => setNewComment(e.target.value)} />
+      <textarea className="form-control" id={COMMENT_BOX_ID} rows={3} aria-label="Comment" placeholder={isInternal ? 'Write a note for your team' : 'Write a comment'} value={newComment} onChange={e => setNewComment(e.target.value)} />
       <div className="d-flex flex-wrap align-items-center gap-3 mt-2">
         {canAddInternalNote && (
           <div className="form-check m-0">
@@ -112,6 +117,7 @@ const TicketActivity: React.FC<TicketActivityProps> = ({ feedbackId, canAddInter
               {comment?.IsInternal && <span className="fh-badge fh-status-6 ms-2">Internal note</span>}
               {comment && <div className={`fh-comment ${comment.IsInternal ? 'internal' : ''}`}>{comment.Comment}</div>}
               {revision?.ChangedFields.map((field, index) => <div key={index} className="fh-change"><Change field={field} feedbackTypes={feedbackTypes} /></div>)}
+              {revision?.Reason && <div className="fh-comment">{revision.Reason}</div>}
             </div>
           </li>
         ))}

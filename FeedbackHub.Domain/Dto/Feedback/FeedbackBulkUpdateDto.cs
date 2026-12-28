@@ -9,6 +9,8 @@ namespace FeedbackHub.Domain.Dto.Feedback
 
         public List<int> Ids { get; set; } = new();
         public TicketStatus? Status { get; set; }
+        /// <summary>Why the status changes. Shown to the clients.</summary>
+        public string? StatusReason { get; set; }
 
         public bool ChangeAssignee { get; set; }
         /// <summary>Unassigns the tickets when empty.</summary>

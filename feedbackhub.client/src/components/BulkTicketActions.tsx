@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { bulkUpdateAsync } from '../services/FeedbackService';
 import { FeedbackBulkUpdateDto } from '../types/feedback/FeedbackBulkUpdateDto';
-import { TICKET_STATUS_ORDER, TicketStatus, TicketStatusLabels } from '../types/feedback/TicketStatus';
+import { adminNeedsReason, TICKET_STATUS_ORDER, TicketStatus, TicketStatusLabels } from '../types/feedback/TicketStatus';
+import ReasonField from './ReasonField';
 import { useToast } from '../contexts/ToastContext';
 
 interface BulkTicketActionsProps {
@@ -16,18 +17,22 @@ interface BulkTicketActionsProps {
 const BulkTicketActions: React.FC<BulkTicketActionsProps> = ({ ids, assignees, onClear, onUpdated }) => {
   const { showToast } = useToast();
   const [status, setStatus] = useState('');
+  const [reason, setReason] = useState('');
   const [assignee, setAssignee] = useState('');
   const [due, setDue] = useState<'' | 'set' | 'none'>('');
   const [dueDate, setDueDate] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
   const count = `${ids.length} ticket${ids.length === 1 ? '' : 's'}`;
-  const canApply = (status || assignee || due) && (due !== 'set' || dueDate);
+  const newStatus = status ? Number(status) as TicketStatus : undefined;
+  const needsReason = !!newStatus && adminNeedsReason(undefined, newStatus);
+  const canApply = (status || assignee || due) && (due !== 'set' || dueDate) && (!needsReason || reason.trim());
 
   const apply = async () => {
     const changes: FeedbackBulkUpdateDto = {
       Ids: ids,
-      Status: status ? Number(status) as TicketStatus : undefined,
+      Status: newStatus,
+      StatusReason: needsReason ? reason.trim() : undefined,
       ChangeAssignee: !!assignee,
       AssignedToId: Number(assignee) || undefined, // "none" unassigns
       ChangeDueDate: !!due,
@@ -69,6 +74,7 @@ const BulkTicketActions: React.FC<BulkTicketActionsProps> = ({ ids, assignees, o
       {due === 'set' && <input type="date" className="form-control" aria-label="New due date" value={dueDate} onChange={e => setDueDate(e.target.value)} />}
       <button type="button" className="btn btn-primary" disabled={!canApply || isSaving} onClick={apply}>{isSaving ? 'Updating...' : `Update ${count}`}</button>
       <button type="button" className="btn btn-link" onClick={onClear}>Clear selection</button>
+      {newStatus && needsReason && <div className="w-100"><ReasonField status={newStatus} value={reason} onChange={setReason} hint={ids.length === 1 ? 'The client will see this.' : 'The client of each ticket will see this.'} /></div>}
     </div>
   );
 };

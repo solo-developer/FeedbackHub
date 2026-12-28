@@ -20,8 +20,8 @@ namespace FeedbackHub.Tests
             var viaUpdate = TestData.Ticket(status: from);
             var actions = new Action[]
             {
-                () => viaStatus.UpdateStatusByClient(1, to),
-                () => viaUpdate.UpdateByClient(1, viaUpdate.FeedbackTypeId, viaUpdate.Priority, viaUpdate.Title, viaUpdate.Description, to)
+                () => viaStatus.UpdateStatusByClient(1, to, reason: "Because"),
+                () => viaUpdate.UpdateByClient(1, viaUpdate.FeedbackTypeId, viaUpdate.Priority, viaUpdate.Title, viaUpdate.Description, to, reason: "Because")
             };
 
             foreach (var act in actions)
@@ -37,6 +37,7 @@ namespace FeedbackHub.Tests
         [InlineData(TicketStatus.Open, true)]
         [InlineData(TicketStatus.InProgress, false)]
         [InlineData(TicketStatus.OnHold, false)]
+        [InlineData(TicketStatus.WaitingForClient, false)]
         [InlineData(TicketStatus.Resolved, false)]
         [InlineData(TicketStatus.Closed, false)]
         [InlineData(TicketStatus.Declined, false)]

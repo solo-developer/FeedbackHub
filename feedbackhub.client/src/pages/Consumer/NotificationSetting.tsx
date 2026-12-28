@@ -11,6 +11,11 @@ import { getUserEmailSubscriptions, saveNotificationSettings } from '../../servi
 import { useAppSwitcher } from '../../contexts/AppSwitcherContext';
 import PagePanel from '../../components/PagePanel';
 import { EnumToDropdownOptions } from '../../utils/EnumHelper';
+import { ClientStatusLabels, TicketStatus } from '../../types/feedback/TicketStatus';
+
+// The values other than "all changes" are those of TicketStatus.
+const statusOptions = EnumToDropdownOptions(NotificationTriggerStateLevel)
+    .map(({ value }) => ({ value, label: value === NotificationTriggerStateLevel.AllChanges ? 'All changes' : ClientStatusLabels[value as TicketStatus] }));
 
 const NotificationSetting: React.FC = () => {
     const [feedbackTypes, setFeedbackTypes] = useState<FeedbackTypeDto[]>([]);
@@ -18,7 +23,6 @@ const NotificationSetting: React.FC = () => {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const { showToast } = useToast();
     const { selectedApp } = useAppSwitcher();
-    const statusOptions = EnumToDropdownOptions(NotificationTriggerStateLevel);
 
     useEffect(() => {
         fetchFeedbackTypes();

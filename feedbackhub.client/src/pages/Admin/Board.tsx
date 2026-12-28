@@ -6,7 +6,7 @@ import BoardGroupSection, { GroupingType } from '../../components/BoardGroupSect
 import { TicketStatus } from '../../types/feedback/TicketStatus';
 import FullScreenLoader from '../../components/FullScreenLoader';
 
-const BOARD_COLUMNS = [TicketStatus.Open, TicketStatus.InProgress, TicketStatus.Resolved, TicketStatus.Closed, TicketStatus.Declined];
+const BOARD_COLUMNS = [TicketStatus.Open, TicketStatus.InProgress, TicketStatus.WaitingForClient, TicketStatus.Resolved, TicketStatus.Closed, TicketStatus.Declined];
 // Open is included so a ticket can be dragged back into work.
 const BACKLOG_COLUMNS = [TicketStatus.OnHold, TicketStatus.Open];
 

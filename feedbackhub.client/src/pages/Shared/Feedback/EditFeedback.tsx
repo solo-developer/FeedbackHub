@@ -7,7 +7,8 @@ import { useToast } from '../../../contexts/ToastContext';
 import { AppSwitcherProvider } from '../../../contexts/AppSwitcherContext';
 import { ADMIN_ROLE } from '../../../utils/Constants';
 import { EnumToDropdownOptions } from '../../../utils/EnumHelper';
-import { formatToCustomDateTime } from '../../../utils/DateHelper';
+import { formatDate, formatToCustomDateTime } from '../../../utils/DateHelper';
+import { useStatusLabels } from '../../../utils/useStatusLabels';
 import { handleApiResponse } from '../../../utils/ResponseHandler';
 import { mergeTicketEdits } from '../../../utils/mergeTicketEdits';
 import { useUnsavedWarning } from '../../../utils/useUnsavedWarning';
@@ -18,12 +19,15 @@ import { FeedbackUpdateDto } from '../../../types/feedback/FeedbackUpdateDto';
 import { FeedbackDto } from '../../../types/feedback/FeedbackBasicDetailDto';
 import { FeedbackTypeDto } from '../../../types/feedbacktype/FeedbackTypeDto';
 import { GenericDropdownDto } from '../../../types/GenericDropdownDto';
-import { TICKET_STATUS_ORDER, TicketStatus, TicketStatusLabels } from '../../../types/feedback/TicketStatus';
+import { adminNeedsReason, isFinished, TICKET_STATUS_ORDER, TicketStatus } from '../../../types/feedback/TicketStatus';
 import { TicketPriority } from '../../../types/feedback/TicketPriority';
 import RichTextEditor from '../../../components/RichTextEditor';
 import InlineLoader from '../../../components/InlineLoader';
 import { DueDateLabel, PriorityBadge, StatusBadge } from '../../../components/TicketBadges';
-import TicketActivity from './TicketActivity';
+import ReasonDialog from '../../../components/ReasonDialog';
+import ReasonField from '../../../components/ReasonField';
+import TicketProgress from '../../../components/TicketProgress';
+import TicketActivity, { COMMENT_BOX_ID } from './TicketActivity';
 import AttachmentSection from './AttachmentSection';
 import LinkedFeedbacksSection from './LinkedFeedbacksSection';
 
@@ -59,6 +63,9 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
   const [activityKey, setActivityKey] = useState(0);
   const [conflict, setConflict] = useState<{ changedByOthers: string; changedByBoth: string }>();
   const [editorKey, setEditorKey] = useState(0);
+  const [statusReason, setStatusReason] = useState('');
+  const [isReopening, setIsReopening] = useState(false);
+  const statusLabels = useStatusLabels();
 
   const hasChanges = JSON.stringify(form) !== JSON.stringify(saved);
   useUnsavedWarning(hasChanges);
@@ -69,6 +76,7 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
       setTicket(response.Data);
       setSaved(toForm(response.Data));
       setForm(toForm(response.Data));
+      setStatusReason('');
       setConflict(undefined);
     } else {
       setIsMissing(true);
@@ -127,18 +135,21 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
     window.scrollTo({ top: 0 });
   };
 
+  const needsReason = isAdmin && adminNeedsReason(ticket.Status, form.Status);
+
   const save = async () => {
+    if (needsReason && !statusReason.trim()) return showToast('Write a reason for the new status first.', 'info');
     setIsSaving(true);
     // Send the stored description if only the editor's tidying differs, so it isn't recorded as an edit.
     const Description = form.Description === saved?.Description ? ticket.Description : form.Description;
-    const response = await updateFeedbackAsync({ ...form, Description });
+    const response = await updateFeedbackAsync({ ...form, Description, StatusReason: needsReason ? statusReason.trim() : undefined });
     setIsSaving(false);
     if (!response.Success && response.Data?.IsConflict) return takeLatest();
     handleApiResponse(response, showToast, 'Feedback updated successfully', reload);
   };
 
-  const changeStatus = async (newStatus: TicketStatus, message: string) => {
-    const response = await updateStatusAsync({ FeedbackId: feedbackId, NewStatus: newStatus, OldStatus: ticket.Status });
+  const changeStatus = async (newStatus: TicketStatus, message: string, reason?: string) => {
+    const response = await updateStatusAsync({ FeedbackId: feedbackId, NewStatus: newStatus, OldStatus: ticket.Status, StatusReason: reason });
     if (!response.Success && response.Data?.IsConflict) reload();
     handleApiResponse(response, showToast, message, reload);
   };
@@ -147,6 +158,18 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
     change({ Description });
     // The editor tidies the stored HTML when it loads; that is not a change to save.
     if (!isUserEdit) setSaved(current => ({ ...current!, Description }));
+  };
+
+  const goToReply = () => {
+    setActiveTab('activity');
+    // After the tab is shown, because a hidden box cannot take the focus.
+    setTimeout(() => document.getElementById(COMMENT_BOX_ID)?.focus());
+  };
+
+  const handleCommented = () => {
+    if (isAdmin || ticket.Status !== TicketStatus.WaitingForClient) return;
+    showToast('Thanks. The team can go on with your ticket.', 'success', { autoClose: 4000 });
+    reload();
   };
 
   return (
@@ -158,11 +181,13 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
           <div className="d-flex flex-wrap align-items-center gap-3">
             <StatusBadge status={ticket.Status} />
             <PriorityBadge priority={ticket.Priority} />
-            <DueDateLabel dueDate={ticket.DueDate} isOverdue={ticket.IsOverdue} isDueSoon={ticket.IsDueSoon} />
+            {isAdmin
+              ? <DueDateLabel dueDate={ticket.DueDate} isOverdue={ticket.IsOverdue} isDueSoon={ticket.IsDueSoon} />
+              : ticket.DueDate && !isFinished(ticket.Status) && <span>Target date {formatDate(ticket.DueDate)}</span>}
           </div>
         </div>
         <div className="d-flex align-items-center gap-2">
-          {hasChanges && <button type="button" className="btn btn-outline-secondary" onClick={() => { setForm(saved); setConflict(undefined); }}>Discard</button>}
+          {hasChanges && <button type="button" className="btn btn-outline-secondary" onClick={() => { setForm(saved); setStatusReason(''); setConflict(undefined); }}>Discard</button>}
           {canEdit && <button type="button" className="btn btn-primary" onClick={save} disabled={!hasChanges || isSaving}>{isSaving ? 'Saving...' : 'Save Changes'}</button>}
         </div>
       </div>
@@ -178,17 +203,35 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
         </div>
       )}
 
+      {!isAdmin && <TicketProgress status={ticket.Status} steps={ticket.Progress} />}
+
+      {!isAdmin && ticket.Status === TicketStatus.WaitingForClient && (
+        <div className="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <strong>The team needs your reply</strong>
+            {ticket.StatusReason && <div className="fh-reason">{ticket.StatusReason}</div>}
+            <div>Answer in a comment. Attaching a file is not enough on its own.</div>
+          </div>
+          <button type="button" className="btn btn-sm btn-primary" onClick={goToReply}>Reply</button>
+        </div>
+      )}
       {!isAdmin && ticket.Status === TicketStatus.Resolved && (
         <div className="alert alert-success d-flex flex-wrap justify-content-between align-items-center gap-2">
           <span>This ticket is marked as resolved. Is it fixed for you?</span>
           <span className="d-flex gap-2">
             <button type="button" className="btn btn-sm btn-success" onClick={() => changeStatus(TicketStatus.Closed, 'Thanks for confirming. The ticket is now closed.')}>Confirm</button>
-            <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => changeStatus(TicketStatus.Open, 'The ticket has been reopened.')}>Reopen</button>
+            <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setIsReopening(true)}>Reopen</button>
           </span>
         </div>
       )}
-      {!canEdit && ticket.Status !== TicketStatus.Resolved && (
-        <div className="alert alert-info">This ticket can no longer be edited. You can still add comments and attachments.</div>
+      <ReasonDialog
+        status={isReopening ? TicketStatus.Open : undefined}
+        hint="The team will see this."
+        onCancel={() => setIsReopening(false)}
+        onConfirm={reason => { setIsReopening(false); changeStatus(TicketStatus.Open, 'The ticket has been reopened.', reason); }}
+      />
+      {!canEdit && ticket.Status !== TicketStatus.Resolved && ticket.Status !== TicketStatus.WaitingForClient && (
+        <div className="alert alert-info">{ticket.StatusReason && <div className="fh-reason"><strong>Reason:</strong> {ticket.StatusReason}</div>}This ticket can no longer be edited. You can still add comments and attachments.</div>
       )}
 
       <div className="fh-ticket">
@@ -214,7 +257,7 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
                 ))}
               </ul>
               {/* Kept in place while hidden, so a half-written comment is not lost. */}
-              <div hidden={activeTab !== 'activity'}><TicketActivity reloadKey={`${activityKey}-${visit}`} feedbackId={feedbackId} canAddInternalNote={isAdmin} feedbackTypes={feedbackTypes} /></div>
+              <div hidden={activeTab !== 'activity'}><TicketActivity reloadKey={`${activityKey}-${visit}`} feedbackId={feedbackId} canAddInternalNote={isAdmin} feedbackTypes={feedbackTypes} onCommented={handleCommented} /></div>
               {activeTab === 'attachments' && <AttachmentSection feedbackId={feedbackId} onChanged={() => setActivityKey(key => key + 1)} />}
               {activeTab === 'links' && <LinkedFeedbacksSection feedbackId={feedbackId} onChanged={() => setActivityKey(key => key + 1)} />}
             </div>
@@ -226,9 +269,10 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
             <div>
               <label className="form-label" htmlFor="status">Status</label>
               <select className="form-select" id="status" name="Status" value={form.Status} disabled={!isAdmin} onChange={e => change({ Status: Number(e.target.value) })}>
-                {TICKET_STATUS_ORDER.map(status => <option key={status} value={status}>{TicketStatusLabels[status]}</option>)}
+                {TICKET_STATUS_ORDER.map(status => <option key={status} value={status}>{statusLabels[status]}</option>)}
               </select>
             </div>
+            {needsReason && <ReasonField status={form.Status} value={statusReason} onChange={setStatusReason} />}
             <div>
               <label className="form-label" htmlFor="priority">Priority</label>
               <select className="form-select" id="priority" name="Priority" value={form.Priority} disabled={!canEdit} onChange={e => change({ Priority: Number(e.target.value) })}>

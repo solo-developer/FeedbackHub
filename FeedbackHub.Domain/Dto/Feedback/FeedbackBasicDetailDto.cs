@@ -15,10 +15,16 @@ namespace FeedbackHub.Domain.Dto.Feedback
         public required string Application { get; set; }
         public TicketPriority Priority { get; set; }
         public TicketStatus Status { get; set; }
+        /// <summary>The last activity the viewer can see. In UTC.</summary>
+        public DateTime LastUpdated { get; set; }
+        /// <summary>The viewer has an unread notification about this ticket.</summary>
+        public bool HasNews { get; set; }
 
         // Left empty, and so out of the response, when the viewer is a client.
         public int? AssignedToId { get; set; }
         public string? AssignedTo { get; set; }
+
+        /// <summary>Clients see it as the target date.</summary>
         public DateOnly? DueDate { get; set; }
         public bool? IsOverdue => DueDate == null ? null : TicketRules.IsOverdue(Status, DueDate, DateOnly.FromDateTime(DateTime.Today));
         public bool? IsDueSoon => DueDate == null ? null : TicketRules.IsDueSoon(Status, DueDate, DateOnly.FromDateTime(DateTime.Today));
@@ -35,6 +41,9 @@ namespace FeedbackHub.Domain.Dto.Feedback
         public string? EnteredBy { get; set; }
         /// <summary>The due date follows from the priority. Left empty for clients.</summary>
         public bool? HasAutomaticDueDate { get; set; }
+        /// <summary>Why the ticket has its current status, or what the client is asked, if anything was written.</summary>
+        public string? StatusReason { get; set; }
+        public List<TicketStepDto> Progress { get; set; } = new();
     }
 
     public class BoardFeedbackDetailDto

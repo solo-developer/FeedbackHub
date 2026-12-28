@@ -259,6 +259,9 @@ namespace FeedbackHub.Infrastructure.Migrations
                     b.Property<DateOnly?>("AutomaticDueDateFrom")
                         .HasColumnType("date");
 
+                    b.Property<DateTime>("ClientUpdatedDate")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("CreatedDate")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
@@ -313,6 +316,9 @@ namespace FeedbackHub.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
                         .HasDefaultValue(1);
+
+                    b.Property<DateOnly?>("WaitingSince")
+                        .HasColumnType("date");
 
                     b.HasKey("Id");
 
@@ -412,6 +418,10 @@ namespace FeedbackHub.Infrastructure.Migrations
                     b.Property<int>("FeedbackId")
                         .HasColumnType("int");
 
+                    b.Property<string>("Reason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ChangedBy");
@@ -433,6 +443,9 @@ namespace FeedbackHub.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("DescriptionTemplate")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("IsDeleted")
                         .ValueGeneratedOnAdd()

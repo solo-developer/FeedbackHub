@@ -3,7 +3,7 @@ import { FeedbackBulkUpdateDto, FeedbackBulkUpdateResultDto } from '../types/fee
 import { BoardFeedbackDto } from '../types/feedback/BoardFeedbackDto';
 import { FilterOption } from '../types/feedback/DateFilterRange';
 import { FeedbackAttachmentDto } from '../types/feedback/FeedbackAttachmentDto';
-import { FeedbackBasicDetailDto, FeedbackDto } from '../types/feedback/FeedbackBasicDetailDto';
+import { FeedbackBasicDetailDto, FeedbackDto, TicketToAnswerDto } from '../types/feedback/FeedbackBasicDetailDto';
 import { FeedbackCommentDto } from '../types/feedback/FeedbackCommentDto';
 import { FeedbackSummaryDto } from "../types/feedback/FeedbackSummary";
 import { AdminFeedbackFilterDto, FeedbackFilterDto, TicketSearchDto } from '../types/feedback/FeedbackFilterDto';
@@ -86,6 +86,30 @@ export const searchTicketsAsync = async (dto: TicketSearchDto): Promise<ServiceR
         }
     } catch (err) {
         return { Success: false, Message: 'Failed to search tickets', ResponseType: 'error' };
+    }
+};
+
+/** The client's own tickets, in any application, that wait for their reply or confirmation. */
+export const getNeedsAttentionAsync = async (): Promise<ServiceResponseType<PaginatedDataResponseDto<TicketToAnswerDto>>> => {
+    try {
+        const response = await api.get('/feedbacks/needs-attention');
+        return isSuccess(response)
+            ? { Success: true, Data: parseData<PaginatedDataResponseDto<TicketToAnswerDto>>(response) } as ServiceResponseType<PaginatedDataResponseDto<TicketToAnswerDto>>
+            : { Success: false, ResponseType: parseResponseType(response), Message: parseMessage(response) } as ServiceResponseType<PaginatedDataResponseDto<TicketToAnswerDto>>;
+    } catch {
+        return { Success: false, Message: 'Failed to get the tickets that need your attention', ResponseType: 'error' };
+    }
+};
+
+/** Tickets in the selected application with a title like the given one. */
+export const getSimilarTicketsAsync = async (title: string): Promise<ServiceResponseType<FeedbackBasicDetailDto[]>> => {
+    try {
+        const response = await api.get('/feedbacks/similar', { params: { title } });
+        return isSuccess(response)
+            ? { Success: true, Data: parseData<FeedbackBasicDetailDto[]>(response) } as ServiceResponseType<FeedbackBasicDetailDto[]>
+            : { Success: false, ResponseType: parseResponseType(response), Message: parseMessage(response) } as ServiceResponseType<FeedbackBasicDetailDto[]>;
+    } catch {
+        return { Success: false, Message: 'Failed to look for similar tickets', ResponseType: 'error' };
     }
 };
 

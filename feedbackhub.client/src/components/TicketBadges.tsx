@@ -1,7 +1,8 @@
 import React from 'react';
-import { TicketStatus, TicketStatusLabels } from '../types/feedback/TicketStatus';
+import { TicketStatus } from '../types/feedback/TicketStatus';
 import { TicketPriority, TicketPriorityLabels } from '../types/feedback/TicketPriority';
 import { formatDate } from '../utils/DateHelper';
+import { useStatusLabels } from '../utils/useStatusLabels';
 
 /** Today and tomorrow by name, other days as a date. */
 const describeDay = (date: string) => {
@@ -13,7 +14,7 @@ const describeDay = (date: string) => {
 };
 
 export const StatusBadge: React.FC<{ status: TicketStatus }> = ({ status }) => (
-  <span className={`fh-badge fh-status-${status}`}><span className="fh-dot" />{TicketStatusLabels[status]}</span>
+  <span className={`fh-badge fh-status-${status}`}><span className="fh-dot" />{useStatusLabels()[status]}</span>
 );
 
 export const PriorityBadge: React.FC<{ priority: TicketPriority }> = ({ priority }) => (

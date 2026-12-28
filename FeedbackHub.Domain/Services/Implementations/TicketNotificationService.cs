@@ -79,19 +79,35 @@ namespace FeedbackHub.Domain.Services.Implementations
             await SendAsync(TemplateType.FeedbackCommentAdded, new AddFeedbackCommentDto { FeedbackId = ticket.Id, Comment = comment }, ticket.RaisedByEmail);
         });
 
-        public Task StatusChangedAsync(int feedbackId, int changedById, TicketStatus oldStatus) => RunAsync(feedbackId, async ticket =>
+        public Task StatusChangedAsync(int feedbackId, int changedById, TicketStatus oldStatus, string? reason = null) => RunAsync(feedbackId, async ticket =>
         {
             if (ticket.Status == oldStatus) return;
 
             var changedBy = await _userRepo.GetByIdAsync(changedById);
             if (changedBy.IsClientUser && ticket.Status == TicketStatus.Open)
-                await AlertClientActivityAsync(ticket, $"{changedBy.FullName} reopened this ticket", "Ticket reopened", $"{changedBy.FullName} reopened this ticket. It was {oldStatus}.");
+                await AlertClientActivityAsync(ticket, $"{changedBy.FullName} reopened this ticket", "Ticket reopened", $"{changedBy.FullName} reopened this ticket. It was {oldStatus.GetDisplayName()}." + (string.IsNullOrWhiteSpace(reason) ? "" : $" Reason: {reason}"));
 
             if (changedById == ticket.RaisedById) return;
-            await _notificationService.AddAsync(ticket.Id, new[] { ticket.RaisedById }, $"{changedBy.FullName} changed the status from {oldStatus.GetDisplayName()} to {ticket.Status.GetDisplayName()}");
+            await _notificationService.AddAsync(ticket.Id, new[] { ticket.RaisedById }, ticket.Status == TicketStatus.WaitingForClient
+                ? $"{changedBy.FullName} needs your reply"
+                : $"{changedBy.FullName} changed the status from {oldStatus.GetDisplayName()} to {ticket.Status.GetDisplayName()}");
             var settings = await _userNotificationService.GetSetting(ticket.RaisedById, ticket.ApplicationId);
             if (!settings.NotifyOnStatusChange || !settings.FeedbackTypeIds.Contains(ticket.TypeId)) return;
             if (!settings.TriggerStates.Contains(NotificationTriggerStateLevel.AllChanges) && !settings.TriggerStates.Contains((NotificationTriggerStateLevel)(int)ticket.Status)) return;
+
+            if (!string.IsNullOrWhiteSpace(reason))
+            {
+                // The status template has no place for a reason, and templates already in a database are not replaced.
+                var headline = ticket.Status switch
+                {
+                    TicketStatus.WaitingForClient => "We need your reply",
+                    TicketStatus.OnHold => "Ticket put on hold",
+                    TicketStatus.Declined => "Ticket declined",
+                    _ => $"Status changed to {ticket.Status.GetDisplayName()}"
+                };
+                await SendTicketAlertAsync(ticket, headline, $"{changedBy.FullName}: {reason}", ticket.RaisedBy, ticket.RaisedByEmail);
+                return;
+            }
 
             await SendAsync(TemplateType.FeedbackStatusChanged, new FeedbackStatusUpdatedEmailNotificationDto
             {

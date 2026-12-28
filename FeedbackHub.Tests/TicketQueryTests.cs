@@ -69,6 +69,17 @@ namespace FeedbackHub.Tests
             Assert.True(Matches("-contoso", DiscussedTicket(), ClientUser));
         }
 
+        [Fact]
+        public void Clients_search_on_the_last_update_they_can_see()
+        {
+            var ticket = CreateTicket(assigned: true); // last changed on 28 December
+            TestData.Set(ticket, nameof(Feedback.ClientUpdatedDate), new DateTime(2026, 12, 21, 9, 0, 0));
+
+            Assert.True(Matches("updated:2026-12-28", ticket));
+            Assert.False(Matches("updated:2026-12-28", ticket, ClientUser));
+            Assert.True(Matches("updated:2026-12-21", ticket, ClientUser));
+        }
+
         private static bool Matches(string? query, Feedback? ticket = null, TicketViewer? viewer = null) =>
             TicketQuery.Parse(query, viewer ?? Admin, Today).Compile()(ticket ?? Ticket);
 

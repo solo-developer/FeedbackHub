@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faPlus, faTrash } from '@fortawesome/free-solid-svg-icons';
+import { faPen, faPlus, faTrash } from '@fortawesome/free-solid-svg-icons';
 import RowAction from '../../components/RowAction';
 import GenericTable from '../../components/GenericTable';
 import PagePanel from '../../components/PagePanel';
@@ -11,7 +11,10 @@ import { FeedbackTypeDto } from '../../types/feedbacktype/FeedbackTypeDto';
 import Modal from '../../components/Modal';
 import ConfirmDialog from "../../components/ConfirmDialog";
 import { getAllFeedbackTypesAsync } from '../../services/FeedbackTypeService';
-import { faL } from '@fortawesome/free-solid-svg-icons';
+import RichTextEditor from '../../components/RichTextEditor';
+
+const DEFAULT_COLOR = '#2370cd';
+const NEW_TYPE: FeedbackTypeDto = { Id: 0, Type: '', Color: DEFAULT_COLOR, DescriptionTemplate: '' };
 
 const FeedbackTypeIndexPage: React.FC = () => {
 
@@ -19,12 +22,15 @@ const FeedbackTypeIndexPage: React.FC = () => {
     const [data, setData] = useState<FeedbackTypeDto[]>([]);
     const { showToast } = useToast();
     const [showModal, setShowModal] = useState(false);
+    const [edited, setEdited] = useState<FeedbackTypeDto>(NEW_TYPE);
+    const [isSaving, setIsSaving] = useState(false);
 
-    const openModal = () => setShowModal(true);
+    const openModal = (type: FeedbackTypeDto) => {
+        setEdited({ ...type, Color: type.Color || DEFAULT_COLOR });
+        setShowModal(true);
+    };
     const closeModal = () => setShowModal(false);
-
-    const [typeName, setTypeName] = useState('');
-    const [color, setColor] = useState('');
+    const change = (values: Partial<FeedbackTypeDto>) => setEdited(current => ({ ...current, ...values }));
 
     const [showDialog, setShowDialog] = useState(false);
     const [selectedId, setSelectedId] = useState(0);
@@ -73,23 +79,17 @@ const FeedbackTypeIndexPage: React.FC = () => {
         }
     };
 
-    const resetForm = () => {
-        setTypeName('');
-        setColor('');
-    };
-
     const deleteFeedbackType = (id: number) => {
         setSelectedId(id);
         setShowDialog(true);
     };
 
-    const saveFeedbackType = async () => {
+    const saveFeedbackType = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (isSaving) return;
         try {
-            setIsLoading(true);
-            const response = await api.post('/feedback-type', {
-                'Color': color,
-                'Type': typeName
-            });
+            setIsSaving(true);
+            const response = await (edited.Id ? api.put('/feedback-type', edited) : api.post('/feedback-type', edited));
 
             showToast(parseMessage(response), parseResponseType(response), {
                 autoClose: 3000,
@@ -97,13 +97,14 @@ const FeedbackTypeIndexPage: React.FC = () => {
             });
 
             if (isSuccess(response)) {
-                resetForm();
                 closeModal();
                 await fetchData();
             }
 
         } catch (err) {
             showToast('Failed to save feedback types', 'error');
+        } finally {
+            setIsSaving(false);
         }
     };
 
@@ -138,6 +139,7 @@ const FeedbackTypeIndexPage: React.FC = () => {
                 header: 'Action',
                 cell: ({ row }) => (
                     <div>
+                        <RowAction icon={faPen} label="Edit Feedback Type" onClick={() => openModal(row.original)} />
                         <RowAction icon={faTrash} label="Delete Feedback Type" onClick={() => deleteFeedbackType(row.original.Id)} danger />
                     </div>
                 ),
@@ -149,16 +151,16 @@ const FeedbackTypeIndexPage: React.FC = () => {
 
     const headerContent = (
         <div>
-            <button onClick={openModal} className="btn btn-primary btn-sm"><FontAwesomeIcon icon={faPlus} className="me-2" />Add</button>
+            <button onClick={() => openModal(NEW_TYPE)} className="btn btn-primary btn-sm"><FontAwesomeIcon icon={faPlus} className="me-2" />Add</button>
         </div>
     );
 
     const modalFooter = (
         <div>
-            <button onClick={closeModal} className='btn btn-outline-secondary'>
+            <button type='button' onClick={closeModal} className='btn btn-outline-secondary'>
                 Cancel
             </button>
-            <button onClick={saveFeedbackType} className='btn btn-primary'>Save Changes</button>
+            <button type='submit' form='feedback-type-form' disabled={isSaving} className='btn btn-primary'>{isSaving ? 'Saving...' : 'Save Changes'}</button>
         </div>
     );
     return (
@@ -171,28 +173,38 @@ const FeedbackTypeIndexPage: React.FC = () => {
                     }
                 }/>
             </PagePanel>
-            <Modal show={showModal} onClose={closeModal} title="Add Feedback Type" footer={modalFooter}>
-                <form onSubmit={saveFeedbackType}>
+            <Modal show={showModal} onClose={closeModal} title={edited.Id ? 'Edit Feedback Type' : 'Add Feedback Type'} footer={modalFooter}>
+                <form id="feedback-type-form" onSubmit={saveFeedbackType}>
                     <div className="form-group">
-                        <label className="text-start w-100">Feedback Type</label>
+                        <label className="text-start w-100" htmlFor="feedback-type-name">Feedback Type</label>
                         <input
                             type="text"
+                            id="feedback-type-name"
                             placeholder="Type"
-                            value={typeName}
-                            onChange={(e) => setTypeName(e.target.value)}
+                            required
+                            maxLength={100}
+                            value={edited.Type}
+                            onChange={(e) => change({ Type: e.target.value })}
                             className="form-control"
                         />
                     </div>
 
                     <div className="form-group mb-2">
-                        <label className="text-start w-100">Color</label>
+                        <label className="text-start w-100" htmlFor="feedback-type-color">Color</label>
                         <input
                             type="color"
+                            id="feedback-type-color"
                             placeholder="Color"
-                            value={color}
-                            onChange={(e) => setColor(e.target.value)}
+                            value={edited.Color}
+                            onChange={(e) => change({ Color: e.target.value })}
                             className="form-control"
                         />
+                    </div>
+
+                    <div>
+                        <label className="text-start w-100">Description template (optional)</label>
+                        <p className="fh-sub mb-2">New tickets of this type start with this text. Use it to ask for what the team needs, such as the steps to repeat a problem.</p>
+                        <RichTextEditor value={edited.DescriptionTemplate ?? ''} onChange={DescriptionTemplate => change({ DescriptionTemplate })} height={240} />
                     </div>
                 </form>
             </Modal>

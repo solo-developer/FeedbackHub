@@ -11,8 +11,8 @@ namespace FeedbackHub.Infrastructure.EFConfigurations
         {
             builder.HasKey(rr => rr.Id); // Assuming Id is in BaseEntity
 
-            builder.Property(rr => rr.ClientId)
-                .IsRequired();
+            builder.Property(rr => rr.CompanyName)
+                .HasMaxLength(RegistrationRequest.MaxCompanyNameLength);
 
             builder.Property(rr => rr.FullName)
              .IsRequired().HasMaxLength(500);
@@ -32,6 +32,7 @@ namespace FeedbackHub.Infrastructure.EFConfigurations
             builder.HasOne(rr => rr.Client)
                 .WithMany(c => c.RegistrationRequests)
                 .HasForeignKey(rr => rr.ClientId)
+                .IsRequired(false) // Nobody has chosen the client of a new request yet
                 .OnDelete(DeleteBehavior.Cascade);
 
             builder.HasOne(rr => rr.User) // One-to-one relationship with User

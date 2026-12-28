@@ -9,7 +9,9 @@ import { convertToUser, getAllAsync } from '../../services/RegistrationService';
 import { RegistrationRequestFilterDto } from '../../types/account/RegistrationRequestFilterDto';
 import Modal from '../../components/Modal';
 import { ApplicationDto } from '../../types/application/ApplicationDto';
-import { getApplicationsByClientIdAsync } from '../../services/ApplicationService';
+import { ClientDto } from '../../types/client/ClientDto';
+import { fetchClients } from '../../services/ClientService';
+import { findClient } from '../../utils/findClient';
 import Select from 'react-select';
 import { UserConversionDto } from '../../types/account/UserConversionDto';
 
@@ -20,7 +22,7 @@ const RegistrationRequestPage: React.FC = () => {
     const [totalCount, setTotalCount] = useState(0);
 
     const [showModal, setShowModal] = useState(false);
-    const [applications, setApplications] = useState<ApplicationDto[]>([]);
+    const [clients, setClients] = useState<ClientDto[]>([]);
     const [selectedRegistrationRequest, setSelectedRegistrationRequest] = useState<RegistrationRequestDto | null>(null);
     const generateRandomPassword = useMemo((length = 10): string => {
         const uppercaseChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -50,6 +52,7 @@ const RegistrationRequestPage: React.FC = () => {
 
     const [userConversionDto, setUserConversionData] = useState<UserConversionDto>({
         RegistrationRequestId: selectedRegistrationRequest?.Id ?? 0,
+        ClientId: 0,
         Password: '',
         ApplicationIds: [],
     });
@@ -58,9 +61,11 @@ const RegistrationRequestPage: React.FC = () => {
         if (selectedRegistrationRequest) {
             setUserConversionData({
                 RegistrationRequestId: selectedRegistrationRequest.Id,
+                ClientId: (selectedRegistrationRequest.Client ?? findClient(clients, selectedRegistrationRequest.CompanyName))?.Id ?? 0,
                 Password: generateRandomPassword,
                 ApplicationIds: []
             });
+            setSelectedOptions([]);
         }
         setShowModal(true);
     };
@@ -81,8 +86,8 @@ const RegistrationRequestPage: React.FC = () => {
     }, [selectedRegistrationRequest]);
 
     useEffect(() => {
-        getClientSubscribedApplications();
-    }, [selectedRegistrationRequest])
+        loadClients();
+    }, []);
 
     useEffect(() => {
         fetchData();
@@ -121,26 +126,18 @@ const RegistrationRequestPage: React.FC = () => {
         }
     };
 
-    const getClientSubscribedApplications = async () => {
-        try {
-            if (!selectedRegistrationRequest || selectedRegistrationRequest.Client.Id == 0) {
-                return;
-            }
-            const response = await getApplicationsByClientIdAsync(selectedRegistrationRequest.Client.Id);
+    const loadClients = async () => {
+        const response = await fetchClients();
+        if (response.Success) setClients(response.Data);
+        else showToast(response.Message, response.ResponseType);
+    };
 
-            if (response.Success) {
-                setApplications(response.Data);
-            }
-            else {
-                showToast(response.Message, response.ResponseType, {
-                    autoClose: 3000,
-                    draggable: true
-                });
-            }
-        }
-        catch (ex) {
-            showToast('Failed to load applications', 'error');
-        }
+    const selectedClient = clients.find(client => client.Id === userConversionDto.ClientId) ?? null;
+
+    const chooseClient = (client: ClientDto | null) => {
+        // Each client has its own applications.
+        setSelectedOptions([]);
+        setUserConversionData(prev => ({ ...prev, ClientId: client?.Id ?? 0, ApplicationIds: [] }));
     };
 
     const fetchData = async () => {
@@ -187,7 +184,7 @@ const RegistrationRequestPage: React.FC = () => {
             <button onClick={closeModal} className='btn btn-outline-secondary'>
                 Cancel
             </button>
-            <button onClick={convertToUserConfirmed} className='btn btn-primary'>Convert to User</button>
+            <button onClick={convertToUserConfirmed} className='btn btn-primary' disabled={!selectedClient}>Convert to User</button>
         </div>
     );
 
@@ -204,14 +201,9 @@ const RegistrationRequestPage: React.FC = () => {
                 accessorFn: (row) => row.Email?.Value || ''
             },
             {
-                id: 'Client',
-                header: 'Client',
-                accessorFn: (row) => row.Client.Name || ''
-            },
-            {
-                id: 'Client_Code',
-                header: 'Client Code',
-                accessorFn: (row) => row.Client.Code || ''
+                id: 'Company',
+                header: 'Company',
+                accessorFn: (row) => row.CompanyName ?? row.Client?.Name ?? ''
             },
             {
                 id: 'Is_User_Converted',
@@ -296,13 +288,18 @@ const RegistrationRequestPage: React.FC = () => {
                         </div>
 
                         <div className="form-group">
-                            <label className="text-start w-100"> Client</label>
-                            <input
-                                type="text"
-                                value={selectedRegistrationRequest!.Client.Name}
-                                readOnly
-                                className="form-control"
+                            <label className="text-start w-100" htmlFor="client">Client</label>
+                            <Select
+                                inputId="client"
+                                options={clients}
+                                getOptionLabel={(e) => e.Code ? `${e.Name} (${e.Code})` : e.Name}
+                                getOptionValue={(e) => e.Id.toString()}
+                                value={selectedClient}
+                                onChange={chooseClient}
+                                placeholder="Choose the client this person belongs to"
                             />
+                            {selectedRegistrationRequest.CompanyName &&
+                                <div className="form-text">They entered “{selectedRegistrationRequest.CompanyName}”. Check that the email address fits the client too.</div>}
                         </div>
 
                         {/* place to enter password, default to some */}
@@ -326,9 +323,9 @@ const RegistrationRequestPage: React.FC = () => {
                         <div className="form-group">
                             <label>Select Applications</label>
                             {
-                                applications.length > 0 && <Select
+                                selectedClient && <Select
                                     isMulti
-                                    options={applications}
+                                    options={selectedClient.SubscribedApplications}
                                     getOptionLabel={(e) => e.Name}
                                     getOptionValue={(e) => e.Id.toString()}
                                     value={selectedOptions}

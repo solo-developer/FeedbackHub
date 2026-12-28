@@ -216,7 +216,7 @@ namespace FeedbackHub.Domain.Services.Implementations
                     DueDate = a.DueDate,
                     TypeId = a.FeedbackTypeId,
                     Type = a.FeedbackType.Type,
-                    ClientId = a.User.RegistrationRequest.ClientId,
+                    ClientId = a.User.RegistrationRequest.ClientId!.Value,
                     Client = a.User.RegistrationRequest.Client.Name,
                     ApplicationId = a.ApplicationId,
                     Application = a.Application.Name,

@@ -538,8 +538,12 @@ namespace FeedbackHub.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("ClientId")
+                    b.Property<int?>("ClientId")
                         .HasColumnType("int");
+
+                    b.Property<string>("CompanyName")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
 
                     b.Property<int?>("ConvertedUserId")
                         .HasColumnType("int");
@@ -1070,8 +1074,7 @@ namespace FeedbackHub.Infrastructure.Migrations
                     b.HasOne("FeedbackHub.Domain.Entities.Client", "Client")
                         .WithMany("RegistrationRequests")
                         .HasForeignKey("ClientId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Client");
                 });

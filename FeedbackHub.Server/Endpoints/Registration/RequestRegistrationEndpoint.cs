@@ -27,7 +27,7 @@ namespace FeedbackHub.Server.Endpoints.Registration
                     var requestEntity = new RegistrationRequest(
                         _registrationRequestRepo,
                         Domain.ValueObjects.Email.Create(request.Email),
-                        request.ClientId,
+                        request.CompanyName,
                         request.FullName
                     );
 

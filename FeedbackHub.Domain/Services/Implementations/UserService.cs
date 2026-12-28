@@ -255,7 +255,7 @@ namespace FeedbackHub.Domain.Services.Implementations
 
                 foreach(var application in dto.ApplicationIds)
                 {
-                    user.Subscribe(user.RegistrationRequest.ClientId, application);
+                    user.Subscribe(user.RegistrationRequest.ClientId!.Value, application);
                 }
                 await _userRepo.UpdateAsync(user, dto.UserId);
 

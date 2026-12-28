@@ -6,5 +6,7 @@ export interface RegistrationRequestDto {
     Email: { Value: string };
     IsUser: boolean;
     RequestedAt : Date;
-    Client : ClientDto
+    /** As typed by the person. Missing on older requests, which have a client instead. */
+    CompanyName?: string;
+    Client?: ClientDto
   }

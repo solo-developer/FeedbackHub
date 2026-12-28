@@ -10,8 +10,7 @@ using Swashbuckle.AspNetCore.Annotations;
 
 namespace FeedbackHub.Server.Endpoints.Client
 {
-    //[Authorize(Roles = Constants.ADMIN_ROLE)]
-    [AllowAnonymous]
+    [Authorize(Roles = Constants.ADMIN_ROLE)]
     public class GetAllEndpoint : EndpointBaseAsync.WithoutRequest.WithResult<IActionResult>
     {
         private readonly IClientService _clientService;

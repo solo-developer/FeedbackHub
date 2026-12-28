@@ -2,14 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { faUserPlus } from '@fortawesome/free-solid-svg-icons';
 import RowAction from '../../components/RowAction';
 import PagePanel from '../../components/PagePanel';
-import GenericTable from '../../components/GenericTable';
+import GenericTable, { TableColumn } from '../../components/GenericTable';
 import { useToast } from '../../contexts/ToastContext';
 import { RegistrationRequestDto } from '../../types/account/RegistrationRequestDto';
 import { convertToUser, getAllAsync } from '../../services/RegistrationService';
 import { RegistrationRequestFilterDto } from '../../types/account/RegistrationRequestFilterDto';
 import Modal from '../../components/Modal';
 import { ApplicationDto } from '../../types/application/ApplicationDto';
-import { fetchApplications, getApplicationsByClientIdAsync } from '../../services/ApplicationService';
+import { getApplicationsByClientIdAsync } from '../../services/ApplicationService';
 import Select from 'react-select';
 import { UserConversionDto } from '../../types/account/UserConversionDto';
 
@@ -166,10 +166,10 @@ const RegistrationRequestPage: React.FC = () => {
         }
     };
 
-    const [selectedOptions, setSelectedOptions] = useState<any[]>([]);
+    const [selectedOptions, setSelectedOptions] = useState<readonly ApplicationDto[]>([]);
     const [inputValue, setInputValue] = useState('');
 
-    const handleChange = (selectedOptions: any[]) => {
+    const handleChange = (selectedOptions: readonly ApplicationDto[]) => {
         const selectedIds = selectedOptions.map(opt => opt.Id);
         setSelectedOptions(selectedOptions);
         setUserConversionData(prev => ({
@@ -192,7 +192,7 @@ const RegistrationRequestPage: React.FC = () => {
     );
 
     const columns = React.useMemo(
-        () => [
+        (): TableColumn<RegistrationRequestDto>[] => [
             {
                 id: 'Name',
                 header: 'Requested By',

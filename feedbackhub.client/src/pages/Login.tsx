@@ -11,7 +11,6 @@ const LoginPage = () => {
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState("");
-    const [isLoading, setIsLoading] = useState(false);
 
     const { showToast } = useToast();
     const navigate = useNavigate();
@@ -19,7 +18,6 @@ const LoginPage = () => {
 
     const handleLogin = async (e: React.FormEvent) => {
       e.preventDefault();
-      setIsLoading(true);
       setError('');
       try {
         const response = await api.post('/account/login', {
@@ -34,11 +32,9 @@ const LoginPage = () => {
          try {
           const decodedToken: any = jwtDecode(obj.Token);
           setAuthState(true, decodedToken.Role); 
-          setIsLoading(false); // Set loading to false after auth state update
         } catch (error) {
           console.error("Error decoding token:", error);
           setAuthState(false, null); // Handle error if decoding fails
-          setIsLoading(false); 
         }
          navigate('/');
         }
@@ -53,8 +49,6 @@ const LoginPage = () => {
         // Handle error response
         setError('Invalid username or password.');
         console.error('Login error:', err);
-      } finally {
-        setIsLoading(false);
       }
     };
 

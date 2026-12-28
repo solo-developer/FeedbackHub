@@ -1,4 +1,3 @@
-import { faL } from '@fortawesome/free-solid-svg-icons';
 import { ChangePasswordDto, CompletePasswordResetDto } from '../types/account/ChangePasswordDto';
 import { CreateAdminUserDto } from '../types/account/CreateAdminUserDto';
 import { ApplicationAccessDto, ClientUserDetailDto, UpdateAdminAccessDto, UserProfileDto } from '../types/account/UserDetailDto';

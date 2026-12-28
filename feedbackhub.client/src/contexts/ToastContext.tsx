@@ -13,7 +13,7 @@ export const useToast = () => {
 };
 
 // Toast Provider
-export const ToastProvider: React.FC = ({ children }) => {
+export const ToastProvider: React.FC<React.PropsWithChildren> = ({ children }) => {
   const showToast = (message: string, type: "success" | "error" | "info" | "warning", options: ToastOptions = {}) => {
     switch (type) {
       case "success":

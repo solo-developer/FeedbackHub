@@ -10,7 +10,7 @@ import { FeedbackDto } from '../../../types/feedback/FeedbackBasicDetailDto';
 import { useToast } from '../../../contexts/ToastContext';
 import { handleApiResponse } from '../../../utils/ResponseHandler';
 import { GenericDropdownDto } from '../../../types/GenericDropdownDto';
-import { LinkFeedbackDto, UnlinkFeedbackDto } from '../../../types/feedback/UnlinkFeedbackDto';
+import { LinkFeedbackDto } from '../../../types/feedback/UnlinkFeedbackDto';
 import { FeedbackLinkDto } from '../../../types/feedback/FeedbackLinkDto';
 
 interface Props {

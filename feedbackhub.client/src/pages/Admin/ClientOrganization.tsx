@@ -2,11 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBan, faPenToSquare, faPlus } from '@fortawesome/free-solid-svg-icons';
 import RowAction from '../../components/RowAction';
-import GenericTable from '../../components/GenericTable';
+import GenericTable, { TableColumn } from '../../components/GenericTable';
 import PagePanel from '../../components/PagePanel';
-import api from '../../utils/HttpMiddleware';
 import { useToast } from '../../contexts/ToastContext';
-import { isSuccess, parseMessage, parseResponseType } from '../../utils/HttpResponseParser';
 import { ClientDto } from '../../types/client/ClientDto';
 import Modal from '../../components/Modal';
 import ConfirmDialog from "../../components/ConfirmDialog";
@@ -104,7 +102,7 @@ const ClientOrganizationIndexPage: React.FC = () => {
     };
 
     const saveClient = async (dto: SaveClientDto) => {
-        const response = await saveClientAsync(formState);
+        const response = await saveClientAsync(dto);
 
         if (response.Success) {
             showToast('Client saved successfully', response.ResponseType, {
@@ -122,7 +120,7 @@ const ClientOrganizationIndexPage: React.FC = () => {
     }
 
     const updateClient = async (dto: SaveClientDto) => {
-        const response = await editClientAsync(formState);
+        const response = await editClientAsync(dto);
 
         if (response.Success) {
             showToast('Client updated successfully', response.ResponseType, {
@@ -185,7 +183,7 @@ const ClientOrganizationIndexPage: React.FC = () => {
     };
 
     const columns = React.useMemo(
-        () => [
+        (): TableColumn<ClientDto>[] => [
             {
                 id: 'Name',
                 header: 'Name',
@@ -202,8 +200,8 @@ const ClientOrganizationIndexPage: React.FC = () => {
                 id: 'Applications',
                 header: 'Applications',
                 exportable :true,
-                exportValue: (row :any) => row.SubscribedApplications.length > 0 ? row.SubscribedApplications.map(a => a.ShortName).join(',') : 'N/A',
-                cell: ({ row }: any) => (
+                exportValue: (row) => row.SubscribedApplications.length > 0 ? row.SubscribedApplications.map(a => a.ShortName).join(',') : 'N/A',
+                cell: ({ row }) => (
 
                     row.original.SubscribedApplications.length > 0 ? row.original.SubscribedApplications.map(a => a.ShortName).join(',') : 'N/A'
                 )
@@ -212,7 +210,7 @@ const ClientOrganizationIndexPage: React.FC = () => {
                 id: 'Action',
                 header: 'Action',
                 exportable:false,
-                cell: ({ row }: any) => (
+                cell: ({ row }) => (
                     <div>
 
                         <RowAction icon={faPenToSquare} label="Edit Client" onClick={() => editClientButtonClicked(row.original.Id)} />
@@ -296,7 +294,7 @@ const ClientOrganizationIndexPage: React.FC = () => {
                             getOptionLabel={(e) => e.Name}
                             getOptionValue={(e) => e.Id.toString()}
                             value={selectedApplicationOptions}
-                            onChange={(selectedOptions: any[]) => {
+                            onChange={(selectedOptions) => {
                                 const selectedIds = selectedOptions.map(opt => opt.Id);
                                 setFormState(prev => ({
                                     ...prev,

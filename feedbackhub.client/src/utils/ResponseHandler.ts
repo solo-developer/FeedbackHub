@@ -1,6 +1,5 @@
 import { ToastOptions } from "react-toastify";
 import { ServiceResponseType } from "../types/ServiceResponseType";
-import { ToastContextType } from "../types/ToastContextType";
 
 /**
  * Handles an API response by calling the passed showToast function.

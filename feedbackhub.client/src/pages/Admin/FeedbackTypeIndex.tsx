@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPen, faPlus, faTrash } from '@fortawesome/free-solid-svg-icons';
 import RowAction from '../../components/RowAction';
-import GenericTable from '../../components/GenericTable';
+import GenericTable, { TableColumn } from '../../components/GenericTable';
 import PagePanel from '../../components/PagePanel';
 import api from '../../utils/HttpMiddleware';
 import { useToast } from '../../contexts/ToastContext';
@@ -109,7 +109,7 @@ const FeedbackTypeIndexPage: React.FC = () => {
     };
 
     const columns = React.useMemo(
-        () => [
+        (): TableColumn<FeedbackTypeDto>[] => [
             {
                 id: 'Type',
                 header: 'Type',

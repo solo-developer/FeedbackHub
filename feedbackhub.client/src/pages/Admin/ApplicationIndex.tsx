@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPlus, faTrash } from '@fortawesome/free-solid-svg-icons';
 import RowAction from '../../components/RowAction';
-import GenericTable from '../../components/GenericTable';
+import GenericTable, { TableColumn } from '../../components/GenericTable';
 import PagePanel from '../../components/PagePanel';
 import { useToast } from '../../contexts/ToastContext';
 import Modal from '../../components/Modal';
@@ -150,7 +150,7 @@ const ApplicationIndexPage: React.FC = () => {
     };
 
     const columns = React.useMemo(
-        () => [
+        (): TableColumn<ApplicationDto>[] => [
             {
                 id: 'Name',
                 header: 'Name',

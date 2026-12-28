@@ -1,4 +1,3 @@
-import { faL } from '@fortawesome/free-solid-svg-icons';
 import { FeedbackBulkUpdateDto, FeedbackBulkUpdateResultDto } from '../types/feedback/FeedbackBulkUpdateDto';
 import { BoardFeedbackDto } from '../types/feedback/BoardFeedbackDto';
 import { FilterOption } from '../types/feedback/DateFilterRange';
@@ -12,7 +11,7 @@ import { FeedbackRevisionDto } from '../types/feedback/FeedbackRevisionDto';
 import { FeedbackStatusUpdateDto } from '../types/feedback/FeedbackStatusUpdateDto';
 import { FeedbackUpdateDto } from '../types/feedback/FeedbackUpdateDto';
 import { TicketRaiserDto } from '../types/feedback/TicketRaiserDto';
-import { LinkFeedbackDto, UnlinkFeedbackDto } from '../types/feedback/UnlinkFeedbackDto';
+import { LinkFeedbackDto } from '../types/feedback/UnlinkFeedbackDto';
 import { GenericDropdownDto } from '../types/GenericDropdownDto';
 import { PaginatedDataResponseDto } from '../types/PaginatedDataResponseDto';
 import { ServiceResponseType } from '../types/ServiceResponseType';

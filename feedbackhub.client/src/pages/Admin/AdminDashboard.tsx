@@ -1,6 +1,4 @@
 import { Route, Routes } from 'react-router-dom';
-import DashboardPage from '../Consumer/Dashboard';
-import LoginPage from '../Login';
 import FeedbackTypeIndexPage from './FeedbackTypeIndex';
 import ClientOrganizationIndexPage from './ClientOrganization';
 import EmailConfiguration from './EmailConfiguration';

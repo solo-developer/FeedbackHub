@@ -3,7 +3,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faKey, faLock, faPlus, faRotateLeft, faTrash } from '@fortawesome/free-solid-svg-icons';
 import RowAction from '../components/RowAction';
 import PagePanel from '../components/PagePanel';
-import GenericTable from '../components/GenericTable';
+import GenericTable, { TableColumn } from '../components/GenericTable';
 import { useToast } from '../contexts/ToastContext';
 import { getUsersAsync, deleteUserAsync, undoDeleteUserAsync, resetPasswordAsync, updateApplicationAccessAsync } from '../services/UserService';
 import { ClientUserDetailDto } from '../types/account/UserDetailDto';
@@ -15,7 +15,6 @@ import Modal from '../components/Modal';
 import { ApplicationDto } from '../types/application/ApplicationDto';
 import { getApplicationsByClientIdAsync } from '../services/ApplicationService';
 import Select from 'react-select';
-import { faL } from '@fortawesome/free-solid-svg-icons';
 
 interface UsersPageProps {
     userType: 'All' | 'Client' | 'Admin';
@@ -211,10 +210,10 @@ const UsersPage: React.FC<UsersPageProps> = ({ userType }) => {
     };
 
     const closeApplicationAccessModal = () => setShowApplicationAccessModal(false);
-    const [selectedOptions, setSelectedOptions] = useState<any[]>([]);
+    const [selectedOptions, setSelectedOptions] = useState<readonly ApplicationDto[]>([]);
     const [inputValue, setInputValue] = useState('');
 
-    const handleChange = (selectedOptions: any[]) => {
+    const handleChange = (selectedOptions: readonly ApplicationDto[]) => {
         setSelectedOptions(selectedOptions);
     };
 
@@ -233,7 +232,7 @@ const UsersPage: React.FC<UsersPageProps> = ({ userType }) => {
         try {
             const response = await updateApplicationAccessAsync({
                 UserId: selectedUserForApplicationAccess.Id,
-                ApplicationIds: selectedOptions.map(a => parseInt(a.Id))
+                ApplicationIds: selectedOptions.map(a => a.Id)
             });
 
             if (response.Success) {
@@ -262,7 +261,7 @@ const UsersPage: React.FC<UsersPageProps> = ({ userType }) => {
     const ticketAccessLabel = (user: ClientUserDetailDto) => user.CanViewAllTickets ? 'All tickets' : 'Assigned applications only';
 
     const columns = React.useMemo(
-        () => [
+        () => ([
             {
                 id: 'Fullname',
                 header: 'Name',
@@ -277,8 +276,8 @@ const UsersPage: React.FC<UsersPageProps> = ({ userType }) => {
             userType == 'Admin' && {
                 id: 'TicketAccess',
                 header: 'Ticket Access',
-                accessorFn: (row: any) => ticketAccessLabel(row),
-                exportValue: (row: any) => ticketAccessLabel(row)
+                accessorFn: (row) => ticketAccessLabel(row),
+                exportValue: (row) => ticketAccessLabel(row)
             },
             userType != 'Admin' && {
                 id: 'Client',
@@ -288,7 +287,7 @@ const UsersPage: React.FC<UsersPageProps> = ({ userType }) => {
             userType != 'Admin' && {
                 id: 'Applications',
                 header: 'Applications',
-                exportValue: (row: any) => row.Applications.length > 0 ? row.Applications.map(a => a.Name).join(',') : 'N/A',
+                exportValue: (row) => row.Applications.length > 0 ? row.Applications.map(a => a.Name).join(',') : 'N/A',
                 cell: ({ row }) => {
                     let applicationsJoinedByComma = row.original.Applications.map(a => a.Name).join(',');
                     return (<label>{applicationsJoinedByComma}</label>);
@@ -297,7 +296,7 @@ const UsersPage: React.FC<UsersPageProps> = ({ userType }) => {
             {
                 id: 'Status',
                 header: 'Status',
-                exportValue: (row: any) => row.IsDeleted ? 'Deleted' : 'Active',
+                exportValue: (row) => row.IsDeleted ? 'Deleted' : 'Active',
                 cell: ({ row }) => {
                     if (row.original.IsDeleted)
                         return (<label className='text text-danger'>Deleted</label>);
@@ -329,7 +328,7 @@ const UsersPage: React.FC<UsersPageProps> = ({ userType }) => {
             }
 
 
-        ].filter(Boolean),
+        ] as (TableColumn<ClientUserDetailDto> | false)[]).filter(column => column !== false),
         [userType, data]
     );
 

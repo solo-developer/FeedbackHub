@@ -73,7 +73,6 @@ const EmailConfiguration: React.FC = () => {
     });
 
     const [error, setError] = useState<string>('');
-    const [success, setSuccess] = useState<string>('');
     const { showToast } = useToast();
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = e.target;

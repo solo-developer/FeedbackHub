@@ -30,8 +30,16 @@ interface ExportToExcelProps{
   getServerExportData? : () => void;
 }
 
+/** A column, and how it is exported to Excel. */
+export type TableColumn<T> = ColumnDef<T, any> & {
+  exportable?: boolean;
+  exportOnly?: boolean;
+  exportHeader?: string;
+  exportValue?: (row: T) => unknown;
+};
+
 interface GenericTableProps<T> {
-  columns: ColumnDef<T, any>[];
+  columns: TableColumn<T>[];
   data: T[];
   isLoading?: boolean;
 
@@ -324,6 +332,6 @@ const GenericTable = forwardRef(<T extends object>(
       )}
     </div>
   );
-});
+}) as <T extends object>(props: GenericTableProps<T> & React.RefAttributes<GenericTableHandle>) => React.ReactElement; // forwardRef forgets the type of the rows.
 
 export default GenericTable;

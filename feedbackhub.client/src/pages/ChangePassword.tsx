@@ -14,9 +14,6 @@ import PagePanel from '../components/PagePanel';
 
 const ChangePasswordPage: React.FC = () => {
     const { role, loading } = useAuth();
-
-    if (loading) return <FullScreenLoader />;
-
     const {showToast} = useToast();
     const navigate = useNavigate();
 
@@ -27,6 +24,8 @@ const ChangePasswordPage: React.FC = () => {
     });
 
     const [message, setMessage] = useState('');
+
+    if (loading) return <FullScreenLoader />;
 
     const handleSubmit =async (e: React.FormEvent) => {
         e.preventDefault();

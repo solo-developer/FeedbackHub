@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import FilePicker from './FilePicker';
 import RichTextEditor from './RichTextEditor';
+import SimilarTickets, { FindSimilar } from './SimilarTickets';
 import { useToast } from '../contexts/ToastContext';
 import { getAllFeedbackTypesAsync } from '../services/FeedbackTypeService';
 import { SaveFeedbackDto } from '../types/feedback/SaveFeedbackDto';
@@ -10,6 +11,7 @@ import { FeedbackTypeDto } from '../types/feedbacktype/FeedbackTypeDto';
 import { ServiceResponseType } from '../types/ServiceResponseType';
 import { addAllowedFiles } from '../utils/attachmentRules';
 import { EnumToDropdownOptions } from '../utils/EnumHelper';
+import { hasSameText } from '../utils/htmlText';
 import { useUnsavedWarning } from '../utils/useUnsavedWarning';
 
 interface TicketFormProps {
@@ -17,10 +19,12 @@ interface TicketFormProps {
   onSave: (ticket: SaveFeedbackDto) => Promise<ServiceResponseType<number>>;
   /** Extra fields, shown first. */
   children?: React.ReactNode;
+  /** Looks for existing tickets while the title is typed. */
+  findSimilar?: FindSimilar;
 }
 
 /** Form for a new ticket. Opens the ticket once it is saved. */
-const TicketForm: React.FC<TicketFormProps> = ({ onSave, children }) => {
+const TicketForm: React.FC<TicketFormProps> = ({ onSave, children, findSimilar }) => {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [feedbackTypes, setFeedbackTypes] = useState<FeedbackTypeDto[]>([]);
@@ -34,9 +38,18 @@ const TicketForm: React.FC<TicketFormProps> = ({ onSave, children }) => {
     });
   }, []);
 
-  useUnsavedWarning(!!(ticket.Title.trim() || ticket.Description || ticket.Attachments.length));
+  const template = feedbackTypes.find(type => type.Id === ticket.FeedbackTypeId)?.DescriptionTemplate ?? '';
+  // Questions that nobody has answered yet don't count as a description.
+  const hasDescription = !!ticket.Description && !(template && hasSameText(ticket.Description, template));
+
+  useUnsavedWarning(!!(ticket.Title.trim() || hasDescription || ticket.Attachments.length));
 
   const change = (values: Partial<SaveFeedbackDto>) => setTicket(current => ({ ...current, ...values }));
+
+  const chooseType = (FeedbackTypeId: number) => {
+    const Description = feedbackTypes.find(type => type.Id === FeedbackTypeId)?.DescriptionTemplate ?? '';
+    change(hasDescription ? { FeedbackTypeId } : { FeedbackTypeId, Description });
+  };
 
   /** Files pasted or dropped into the description are attached instead of being put in the text. */
   const attach = (added: File[]) => {
@@ -49,7 +62,7 @@ const TicketForm: React.FC<TicketFormProps> = ({ onSave, children }) => {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSaving) return;
-    if (!ticket.Description) return showToast('Please describe the issue or request.', 'info');
+    if (!hasDescription) return showToast('Please describe the issue or request.', 'info');
 
     setIsSaving(true);
     const response = await onSave(ticket);
@@ -68,7 +81,7 @@ const TicketForm: React.FC<TicketFormProps> = ({ onSave, children }) => {
       <div className="fh-form-row">
         <div>
           <label className="form-label" htmlFor="ticket-type">Type</label>
-          <select className="form-select" id="ticket-type" required value={ticket.FeedbackTypeId || ''} onChange={e => change({ FeedbackTypeId: Number(e.target.value) })}>
+          <select className="form-select" id="ticket-type" required value={ticket.FeedbackTypeId || ''} onChange={e => chooseType(Number(e.target.value))}>
             <option value="">Select...</option>
             {feedbackTypes.map(type => <option key={type.Id} value={type.Id}>{type.Type}</option>)}
           </select>
@@ -83,6 +96,7 @@ const TicketForm: React.FC<TicketFormProps> = ({ onSave, children }) => {
       <div>
         <label className="form-label" htmlFor="ticket-title">Title</label>
         <input type="text" className="form-control" id="ticket-title" required maxLength={255} value={ticket.Title} onChange={e => change({ Title: e.target.value })} />
+        {findSimilar && <SimilarTickets title={ticket.Title} find={findSimilar} />}
       </div>
       <div>
         <label className="form-label">Description</label>

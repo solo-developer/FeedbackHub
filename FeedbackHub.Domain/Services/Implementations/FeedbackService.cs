@@ -134,6 +134,24 @@ namespace FeedbackHub.Domain.Services.Implementations
             return await GetPageAsync(queryable, viewer, request.Model.Skip, request.Model.Take, request.Model.IsForExport);
         }
 
+        public async Task<List<FeedbackBasicDetailDto>> GetSimilarAsync(string? title, int? applicationId, int userId)
+        {
+            const int maxCandidates = 200, maxResults = 5;
+
+            var words = SimilarTickets.SignificantWords(title);
+            if (words.Count == 0) return new List<FeedbackBasicDetailDto>();
+
+            var viewer = await _ticketAccessService.GetViewerAsync(userId);
+            var visible = _repo.GetQueryableWithNoTracking().Where(viewer.CanView()).Where(a => a.ApplicationId == applicationId);
+            var candidates = await visible.Where(SimilarTickets.HasAnyOf(words)).OrderByDescending(a => a.CreatedDate).Take(maxCandidates)
+                .Select(a => new { a.Id, a.Title }).ToListAsync();
+
+            var ids = SimilarTickets.Rank(words, candidates.Select(a => (a.Id, a.Title)), maxResults);
+            var tickets = await visible.Where(a => ids.Contains(a.Id)).Select(MapToFeedbackBasicDetail(viewer)).ToListAsync();
+            tickets.ForEach(SetTimeZone);
+            return tickets.OrderBy(a => ids.IndexOf(a.Id)).ToList();
+        }
+
         private async Task<PaginatedDataResponseDto<FeedbackBasicDetailDto>> GetPageAsync(IQueryable<Feedback> queryable, TicketViewer viewer, int skip, int take, bool isForExport)
         {
             var totalCount = await queryable.CountAsync();

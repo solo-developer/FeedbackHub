@@ -292,6 +292,10 @@ a.fh-tile:hover { color: var(--fh-ink); text-decoration: none; transform: transl
 .fh-needs li > div { flex: 1 1 16rem; min-width: 0; }
 .fh-needs li p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 0.25rem 0 0; white-space: pre-line; overflow-wrap: anywhere; }
 .fh-needs .fh-ticket-title { max-width: none; }
+.fh-similar { margin-top: 0.6rem; padding: 0.75rem 1rem; border: 1px solid var(--fh-line-strong); border-left: 4px solid var(--fh-orange); border-radius: 0.5rem; }
+.fh-similar ul { list-style: none; margin: 0.35rem 0; padding: 0; }
+.fh-similar li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; padding: 0.25rem 0; }
+.fh-similar li a { overflow-wrap: anywhere; min-width: 0; }
 .fh-period { display: flex; align-items: center; justify-content: space-between; margin-top: 0.75rem; }
 .fh-period h2 { font-size: 1.2rem; margin: 0; }
 .fh-charts { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1rem; }

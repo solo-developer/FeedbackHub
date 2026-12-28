@@ -101,6 +101,18 @@ export const getNeedsAttentionAsync = async (): Promise<ServiceResponseType<Pagi
     }
 };
 
+/** Tickets in the selected application with a title like the given one. */
+export const getSimilarTicketsAsync = async (title: string): Promise<ServiceResponseType<FeedbackBasicDetailDto[]>> => {
+    try {
+        const response = await api.get('/feedbacks/similar', { params: { title } });
+        return isSuccess(response)
+            ? { Success: true, Data: parseData<FeedbackBasicDetailDto[]>(response) } as ServiceResponseType<FeedbackBasicDetailDto[]>
+            : { Success: false, ResponseType: parseResponseType(response), Message: parseMessage(response) } as ServiceResponseType<FeedbackBasicDetailDto[]>;
+    } catch {
+        return { Success: false, Message: 'Failed to look for similar tickets', ResponseType: 'error' };
+    }
+};
+
 export const getFeedbackByIdAsync = async (id: number): Promise<ServiceResponseType<FeedbackDto>> => {
     try {
         const response = await api.get(`/feedback/${id}`);

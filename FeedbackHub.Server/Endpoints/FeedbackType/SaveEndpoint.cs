@@ -21,7 +21,7 @@ namespace FeedbackHub.Server.Endpoints.FeedbackType
         {
             return await ApiHandler.HandleAsync(async () =>
             {
-                var feedbackType = new Domain.Entities.FeedbackType(request.Type,request.Color);
+                var feedbackType = new Domain.Entities.FeedbackType(request.Type, request.Color, request.DescriptionTemplate);
 
                 await _feedbackTypeRepo.InsertAsync(feedbackType);
 

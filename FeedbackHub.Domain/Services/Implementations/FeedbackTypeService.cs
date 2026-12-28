@@ -20,7 +20,8 @@ namespace FeedbackHub.Domain.Services.Implementations
             return feedbackTypes.Select(a=> new FeedbackTypeDto { 
                 Id= a.Id,
                 @Type = a.Type,
-                Color = a.Color
+                Color = a.Color,
+                DescriptionTemplate = a.DescriptionTemplate
             }).ToList();
 
         }

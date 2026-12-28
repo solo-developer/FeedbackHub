@@ -21,6 +21,9 @@ namespace FeedbackHub.Domain.Services.Interface
         /// <summary>The client user's own tickets, in any application, that wait for their reply or confirmation. The longest waiting come first.</summary>
         Task<PaginatedDataResponseDto<TicketToAnswerDto>> GetNeedsAttentionAsync(int userId);
 
+        /// <summary>Tickets the user can see in the application with a title like the given one. The best matches come first.</summary>
+        Task<List<FeedbackBasicDetailDto>> GetSimilarAsync(string? title, int? applicationId, int userId);
+
         Task<FeedbackDetailDto> GetByIdAsync(int id, int userId);
         Task<FeedbackBasicDetailDto> GetByTicketIdAsync(int ticketId, int userId);
 

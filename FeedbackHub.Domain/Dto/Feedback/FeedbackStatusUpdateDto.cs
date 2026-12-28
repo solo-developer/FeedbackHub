@@ -12,5 +12,8 @@ namespace FeedbackHub.Domain.Dto.Feedback
 
         /// <summary>Shown to the client. See TicketRules.NeedsReason for when it is required.</summary>
         public string? StatusReason { get; set; }
+
+        /// <summary>A client may give it when confirming that a resolved ticket is done.</summary>
+        public SatisfactionDto? Satisfaction { get; set; }
     }
 }

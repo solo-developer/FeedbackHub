@@ -43,6 +43,8 @@ namespace FeedbackHub.Domain.Dto.Feedback
         public bool? HasAutomaticDueDate { get; set; }
         /// <summary>Why the ticket has its current status, or what the client is asked, if anything was written.</summary>
         public string? StatusReason { get; set; }
+        /// <summary>What the client thought of it, if they said so when they confirmed the ticket.</summary>
+        public SatisfactionDto? Satisfaction { get; set; }
         public List<TicketStepDto> Progress { get; set; } = new();
     }
 

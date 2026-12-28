@@ -116,6 +116,14 @@ namespace FeedbackHub.Domain.Services.Implementations
             }, ticket.RaisedByEmail);
         });
 
+        public Task RatedAsync(int feedbackId, int ratedById, int score) => RunAsync(feedbackId, async ticket =>
+        {
+            var ratedBy = await _userRepo.GetByIdAsync(ratedById);
+            var admins = await _ticketAccessService.GetActiveAdminsAsync();
+            var userIds = TicketRecipients.ForClientActivity(ticket.ClientId, ticket.ApplicationId, ticket.AssignedToId, admins);
+            await _notificationService.AddAsync(ticket.Id, userIds, $"{ratedBy.FullName} rated this ticket {score} of {SatisfactionDto.BestScore}");
+        });
+
         public Task AssignedAsync(int feedbackId, int assignedById) => RunAsync(feedbackId, async ticket =>
         {
             var assignedBy = await _userRepo.GetByIdAsync(assignedById);

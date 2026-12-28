@@ -1,3 +1,4 @@
+import { SatisfactionDto } from "./SatisfactionDto";
 import { TicketPriority } from "./TicketPriority";
 import { TicketStatus } from "./TicketStatus";
 
@@ -34,6 +35,8 @@ export interface FeedbackBasicDetailDto {
     HasAutomaticDueDate?: boolean;
     /** Why the ticket has its current status, or what the client is asked. */
     StatusReason?: string;
+    /** What the client thought of it, if they said so when they confirmed the ticket. */
+    Satisfaction?: SatisfactionDto;
     Progress: TicketStep[];
   }
 

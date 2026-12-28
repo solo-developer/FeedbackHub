@@ -11,6 +11,8 @@ namespace FeedbackHub.Domain.Services.Implementations
 {
     public class PerformanceService : IPerformanceService
     {
+        private const int LatestRatingsShown = 10;
+
         private readonly IBaseRepository<Feedback> _feedbackRepo;
         private readonly IBaseRepository<Client> _clientRepo;
         private readonly IBaseRepository<Application> _applicationRepo;
@@ -39,17 +41,51 @@ namespace FeedbackHub.Domain.Services.Implementations
             var finished = await GetFinishedAsync(tickets, filter, byApplication);
             var stillLate = await GetStillLateAsync(tickets, filter, byApplication);
 
-            var ids = raised.Select(a => a.OwnerId).Union(finished.Select(a => a.OwnerId)).Union(stillLate).ToList();
+            var (from, until) = PeriodInUtc(filter);
+            var rated = tickets.Where(a => a.SatisfactionScore != null && a.RatedAt >= from && a.RatedAt < until);
+            var ratings = (await rated.Select(a => new { OwnerId = byApplication ? a.ApplicationId : a.User.RegistrationRequest.ClientId!.Value, Score = a.SatisfactionScore!.Value }).ToListAsync())
+                .ToLookup(a => a.OwnerId, a => a.Score);
+
+            var ids = raised.Select(a => a.OwnerId).Union(finished.Select(a => a.OwnerId)).Union(stillLate).Union(ratings.Select(a => a.Key)).ToList();
             var rows = byApplication
                 ? await _applicationRepo.GetQueryableWithNoTracking().Where(a => ids.Contains(a.Id)).Select(a => new PerformanceDto { Id = a.Id, Name = a.Name, Code = a.ShortName }).ToListAsync()
                 : await _clientRepo.GetQueryableWithNoTracking().Where(a => ids.Contains(a.Id)).Select(a => new PerformanceDto { Id = a.Id, Name = a.Name, Code = a.Code }).ToListAsync();
             foreach (var row in rows)
-                Fill(row, raised.Where(a => a.OwnerId == row.Id).ToList(), finished.Where(a => a.OwnerId == row.Id).ToList(), stillLate.Count(a => a == row.Id));
+                Fill(row, raised.Where(a => a.OwnerId == row.Id).ToList(), finished.Where(a => a.OwnerId == row.Id).ToList(), stillLate.Count(a => a == row.Id), ratings[row.Id].ToList());
 
             // Worked out from the tickets, because medians of rows cannot be combined.
             var total = new PerformanceDto();
-            Fill(total, raised, finished, stillLate.Count);
-            return new PerformanceReportDto { FromDate = filter.FromDate, ToDate = filter.ToDate, Total = total, Rows = rows.OrderBy(a => a.Name).ToList() };
+            Fill(total, raised, finished, stillLate.Count, ratings.SelectMany(a => a).ToList());
+            return new PerformanceReportDto
+            {
+                FromDate = filter.FromDate,
+                ToDate = filter.ToDate,
+                Total = total,
+                Rows = rows.OrderBy(a => a.Name).ToList(),
+                LatestRatings = await GetLatestRatingsAsync(rated)
+            };
+        }
+
+        /// <summary>From the start of the first day until the end of the last one, as days on the server.</summary>
+        private static (DateTime From, DateTime Until) PeriodInUtc(PerformanceFilterDto filter) =>
+            (filter.FromDate.ToDateTime(TimeOnly.MinValue).ToUniversalTime(), filter.ToDate.AddDays(1).ToDateTime(TimeOnly.MinValue).ToUniversalTime());
+
+        private static async Task<List<RatedTicketDto>> GetLatestRatingsAsync(IQueryable<Feedback> rated)
+        {
+            var ratings = await rated.OrderByDescending(a => a.RatedAt).Take(LatestRatingsShown).Select(a => new RatedTicketDto
+            {
+                Id = a.Id,
+                TicketId = a.TicketId,
+                Title = a.Title,
+                Client = a.User.RegistrationRequest.Client.Name,
+                Application = a.Application.Name,
+                Score = a.SatisfactionScore!.Value,
+                Comment = a.SatisfactionComment,
+                RatedAt = a.RatedAt!.Value
+            }).ToListAsync();
+            // Marked as UTC so browsers show it in local time.
+            ratings.ForEach(a => a.RatedAt = DateTime.SpecifyKind(a.RatedAt, DateTimeKind.Utc));
+            return ratings;
         }
 
         private static async Task<List<RaisedTicket>> GetRaisedAsync(IQueryable<Feedback> tickets, PerformanceFilterDto filter, bool byApplication)
@@ -80,8 +116,7 @@ namespace FeedbackHub.Domain.Services.Implementations
 
         private static async Task<List<FinishedTicket>> GetFinishedAsync(IQueryable<Feedback> tickets, PerformanceFilterDto filter, bool byApplication)
         {
-            var from = filter.FromDate.ToDateTime(TimeOnly.MinValue).ToUniversalTime();
-            var until = filter.ToDate.AddDays(1).ToDateTime(TimeOnly.MinValue).ToUniversalTime();
+            var (from, until) = PeriodInUtc(filter);
             var resolvesTicket = TicketRules.ResolvesTicket;
             var changesStatus = TicketRules.ChangesStatus;
 
@@ -118,7 +153,7 @@ namespace FeedbackHub.Domain.Services.Implementations
             tickets.Where(TicketRules.OverdueOn(DateOnly.FromDateTime(DateTime.Today))).Where(a => a.DueDate >= filter.FromDate && a.DueDate <= filter.ToDate)
                 .Select(a => byApplication ? a.ApplicationId : a.User.RegistrationRequest.ClientId!.Value).ToListAsync();
 
-        private static void Fill(PerformanceDto row, List<RaisedTicket> raised, List<FinishedTicket> finished, int stillLateCount)
+        private static void Fill(PerformanceDto row, List<RaisedTicket> raised, List<FinishedTicket> finished, int stillLateCount, List<int> scores)
         {
             row.RaisedCount = raised.Count;
             row.FirstReplyHours = TicketTiming.Median(raised.Where(a => a.ReplyHours != null).Select(a => a.ReplyHours!.Value));
@@ -128,6 +163,8 @@ namespace FeedbackHub.Domain.Services.Implementations
             // Without the tickets that are still late, never finishing them would look good.
             row.WithDueDateCount = finished.Count(a => a.IsOnTime != null) + stillLateCount;
             row.OnTimeCount = finished.Count(a => a.IsOnTime == true);
+            row.RatedCount = scores.Count;
+            row.SatisfactionScore = scores.Count == 0 ? null : scores.Average();
         }
 
         private sealed record RaisedTicket(int OwnerId, double? ReplyHours, bool IsUnanswered);

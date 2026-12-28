@@ -1,4 +1,5 @@
 ﻿using FeedbackHub.Domain.Dto;
+using FeedbackHub.Domain.Dto.Feedback;
 using FeedbackHub.Domain.Enums;
 using FeedbackHub.Domain.Exceptions;
 using FeedbackHub.Domain.Helpers;
@@ -57,10 +58,29 @@ namespace FeedbackHub.Domain.Entities
             return true;
         }
 
-        public void UpdateStatusByClient(int userId, TicketStatus status, ResponseTargetsDto? targets = null, string? reason = null)
+        /// <param name="satisfaction">Can be given when confirming a resolved ticket. A later one replaces it, but the history keeps both.</param>
+        public void UpdateStatusByClient(int userId, TicketStatus status, ResponseTargetsDto? targets = null, string? reason = null, SatisfactionDto? satisfaction = null)
         {
             EnsureClientCanMoveTo(status);
-            ChangeStatus(userId, status, targets, reason, isClient: true);
+            if (satisfaction == null)
+            {
+                ChangeStatus(userId, status, targets, reason, isClient: true);
+                return;
+            }
+
+            if (this.Status != TicketStatus.Resolved || status != TicketStatus.Closed)
+                throw new InvalidStateTransitionException("You can only rate a ticket when you confirm that it is resolved.");
+            if (satisfaction.Score is < 1 or > SatisfactionDto.BestScore)
+                throw new InvalidValueException($"Choose a score from 1 to {SatisfactionDto.BestScore}.");
+            var comment = string.IsNullOrWhiteSpace(satisfaction.Comment) ? null : satisfaction.Comment.Trim();
+            if (comment?.Length > FeedbackRevision.MaxReasonLength)
+                throw new InvalidValueException($"The comment is too long. Use at most {FeedbackRevision.MaxReasonLength} characters.");
+
+            var revision = ChangeStatus(userId, status, targets, comment, isClient: true);
+            TrackChangeIfDifferent(revision, TrackedField.Satisfaction, null, satisfaction.Score.ToString());
+            this.SatisfactionScore = satisfaction.Score;
+            this.SatisfactionComment = comment;
+            this.RatedAt = revision.ChangedAt;
         }
 
         private void EnsureClientCanMoveTo(TicketStatus status)
@@ -125,7 +145,7 @@ namespace FeedbackHub.Domain.Entities
         public void UpdateStatus(int userId, TicketStatus status, ResponseTargetsDto? targets = null, string? reason = null) =>
             ChangeStatus(userId, status, targets, reason, isClient: false);
 
-        private void ChangeStatus(int userId, TicketStatus status, ResponseTargetsDto? targets, string? reason, bool isClient)
+        private FeedbackRevision ChangeStatus(int userId, TicketStatus status, ResponseTargetsDto? targets, string? reason, bool isClient)
         {
             EnsureDefined(status);
             EnsureExplained(status, reason, isClient);
@@ -141,6 +161,7 @@ namespace FeedbackHub.Domain.Entities
             this.Status = status;
             this.DueDate = dueDate;
             MarkChanged(revision);
+            return revision;
         }
 
         /// <summary>
@@ -228,6 +249,12 @@ namespace FeedbackHub.Domain.Entities
         public DateOnly? AutomaticDueDateFrom { get; private set; }
         /// <summary>The due date people were last reminded of.</summary>
         public DateOnly? DueReminderFor { get; private set; }
+
+        /// <summary>From 1 to 5. Null when the client did not rate the ticket.</summary>
+        public int? SatisfactionScore { get; private set; }
+        public string? SatisfactionComment { get; private set; }
+        /// <summary>In UTC.</summary>
+        public DateTime? RatedAt { get; private set; }
 
         /// <summary>The last change, comment, internal note or file.</summary>
         public DateTime ModifiedDate { get; private set; }

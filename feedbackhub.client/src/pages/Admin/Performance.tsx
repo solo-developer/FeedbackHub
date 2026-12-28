@@ -1,15 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import GenericTable, { TableColumn } from '../../components/GenericTable';
+import Stars from '../../components/Stars';
 import { useToast } from '../../contexts/ToastContext';
 import { getPerformanceAsync } from '../../services/ReportService';
 import { PerformanceDto, PerformanceReportDto } from '../../types/report/Performance';
-import { formatHours } from '../../utils/DateHelper';
+import { formatHours, timeAgo, formatToCustomDateTime } from '../../utils/DateHelper';
 import { useTicketOptions } from '../../utils/useTicketOptions';
 import { useUrlFilters } from '../../utils/useUrlFilters';
 
 const onTimeRate = (row: PerformanceDto) => row.WithDueDateCount ? Math.round((row.OnTimeCount / row.WithDueDateCount) * 100) : undefined;
 const round = (value?: number) => value === undefined ? undefined : Math.round(value * 10) / 10;
+const average = (score: number) => score.toLocaleString(undefined, { maximumFractionDigits: 1 });
 const none = <span className="fh-zero">–</span>;
 
 /** How quickly tickets are answered and finished, for each client or for each application of one client. */
@@ -38,6 +40,12 @@ const PerformancePage: React.FC = () => {
   }, [clientId, from, to]);
 
   const total = report?.Total;
+  const tiles = [
+    { label: 'First reply', value: total?.FirstReplyHours !== undefined && formatHours(total.FirstReplyHours), basis: `${total?.RaisedCount ?? 0} raised` },
+    { label: 'Time to resolve', value: total?.ResolveHours !== undefined && formatHours(total.ResolveHours), basis: `${total?.FinishedCount ?? 0} finished` },
+    { label: 'Finished by the due date', value: !!total?.WithDueDateCount && `${onTimeRate(total)}%`, basis: `${total?.OnTimeCount ?? 0} of ${total?.WithDueDateCount ?? 0}` },
+    { label: 'Satisfaction', value: total?.SatisfactionScore !== undefined && `${average(total.SatisfactionScore)} of 5`, basis: `${total?.RatedCount ?? 0} rated` },
+  ];
   const dates = `from=${report?.FromDate}&to=${report?.ToDate}`;
   const raisedLink = (row: PerformanceDto) => `/admin/feedbacks?client=${clientId ? `${clientId}&application=${row.Id}` : row.Id}&${dates}`;
   const clientLink = (row: PerformanceDto) => {
@@ -86,6 +94,11 @@ const PerformancePage: React.FC = () => {
         ? <span className="text-nowrap"><strong className="fh-number">{onTimeRate(original)}%</strong> <span className="fh-sub">{original.OnTimeCount} of {original.WithDueDateCount}</span></span>
         : none,
     },
+    {
+      id: 'Satisfaction', header: 'Satisfaction', exportHeader: 'Satisfaction (1 to 5)', accessorFn: row => row.SatisfactionScore, exportValue: row => round(row.SatisfactionScore), enableSorting: true,
+      cell: ({ row: { original } }) => original.SatisfactionScore === undefined ? none
+        : <span className="text-nowrap"><strong className="fh-number">{average(original.SatisfactionScore)}</strong> <span className="fh-sub">from {original.RatedCount}</span></span>,
+    },
   ];
 
   const clientName = clients.find(client => client.value === clientId)?.label;
@@ -116,11 +129,13 @@ const PerformancePage: React.FC = () => {
 
       <div className={`d-grid gap-3 ${isLoading ? 'fh-loading' : ''}`} aria-busy={isLoading}>
         <div className="fh-tiles">
-          <div className="fh-tile"><span>First reply</span><strong>{total?.FirstReplyHours === undefined ? '–' : formatHours(total.FirstReplyHours)}</strong></div>
-          <div className="fh-tile"><span>Time to resolve</span><strong>{total?.ResolveHours === undefined ? '–' : formatHours(total.ResolveHours)}</strong></div>
-          <div className="fh-tile"><span>Finished by the due date</span><strong>{total?.WithDueDateCount ? `${onTimeRate(total)}%` : '–'}</strong></div>
-          <div className="fh-tile"><span>Raised</span><strong>{total?.RaisedCount ?? '–'}</strong></div>
-          <div className="fh-tile"><span>Finished</span><strong>{total?.FinishedCount ?? '–'}</strong></div>
+          {tiles.map(tile => (
+            <div key={tile.label} className="fh-tile">
+              <span>{tile.label}</span>
+              <strong>{tile.value || '–'}</strong>
+              <span className="fh-sub">{tile.basis}</span>
+            </div>
+          ))}
         </div>
 
         <section className="card">
@@ -136,6 +151,26 @@ const PerformancePage: React.FC = () => {
           </div>
         </section>
 
+        {!!report?.LatestRatings.length && (
+          <section className="card">
+            <div className="card-body">
+              <h2 className="h6">Latest ratings</h2>
+              <ul className="fh-ratings">
+                {report.LatestRatings.map(rating => (
+                  <li key={rating.Id}>
+                    <Stars score={rating.Score} />
+                    <div>
+                      <Link to={`/feedback/${rating.Id}`} className="fh-ticket-title">{rating.Title}</Link>
+                      <span className="fh-sub">#{rating.TicketId}, {rating.Client}, {rating.Application}, <span title={formatToCustomDateTime(rating.RatedAt)}>{timeAgo(rating.RatedAt)}</span></span>
+                      {rating.Comment && <div className="fh-comment">{rating.Comment}</div>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        )}
+
         <details className="fh-sub">
           <summary>How these figures are counted</summary>
           <ul className="mt-2 mb-0">
@@ -143,6 +178,7 @@ const PerformancePage: React.FC = () => {
             <li><strong>First reply</strong> is for tickets raised in the period. It ends when the team first writes to the client, in a comment or with a change of status. Internal notes don't count, and neither do tickets the team entered for a client.</li>
             <li><strong>Time to resolve</strong> is for tickets finished in the period, without the time spent waiting for the client. A reopened ticket counts until it was finished for the last time. Declined tickets are left out.</li>
             <li><strong>By due date</strong> also counts tickets that became overdue in the period and are still open, as late.</li>
+            <li><strong>Satisfaction</strong> is the average of the ratings clients gave in the period, when they confirmed that a ticket was resolved.</li>
           </ul>
         </details>
       </div>

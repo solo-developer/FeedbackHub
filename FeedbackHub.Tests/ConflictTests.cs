@@ -27,6 +27,7 @@ namespace FeedbackHub.Tests
             ticket.AddComment("Hello", 1);
 
             Assert.Equal(2, edited);
+            ticket.RecordAttachmentsAdded(new[] { "a.png" }, 1);
             Assert.Equal(edited, ticket.Version);
         }
     }

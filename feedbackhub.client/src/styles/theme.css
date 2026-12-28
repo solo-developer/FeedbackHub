@@ -255,6 +255,8 @@ hr { border-color: var(--fh-line-strong); opacity: 1; }
 .fh-row-link { cursor: pointer; }
 .fh-row-link td:last-child { white-space: nowrap; }
 .fh-ticket-title { display: block; font-weight: 600; color: var(--fh-ink); max-width: 26rem; overflow-wrap: anywhere; }
+.fh-ticket-title.news { font-weight: 750; }
+.fh-ticket-title.news::before { content: ''; display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.45rem; border-radius: 50%; background: #2370cd; vertical-align: 0.1em; }
 .fh-sub { color: var(--fh-muted); font-size: 0.8125rem; }
 .fh-table-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding-top: 1rem; border-top: 1px solid var(--fh-line); }
 .fh-empty { padding: 2.75rem 1rem; text-align: center; color: var(--fh-muted); }

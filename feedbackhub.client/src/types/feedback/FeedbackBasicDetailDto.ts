@@ -12,6 +12,9 @@ export interface FeedbackBasicDetailDto {
     Application: string;
     Priority: TicketPriority;
     Status: TicketStatus; 
+    LastUpdated: string;
+    /** There is an unread notification about this ticket. */
+    HasNews: boolean;
     // Sent to admins only.
     AssignedToId?: number;
     AssignedTo?: string;

@@ -15,6 +15,10 @@ namespace FeedbackHub.Domain.Dto.Feedback
         public required string Application { get; set; }
         public TicketPriority Priority { get; set; }
         public TicketStatus Status { get; set; }
+        /// <summary>The last activity the viewer can see. In UTC.</summary>
+        public DateTime LastUpdated { get; set; }
+        /// <summary>The viewer has an unread notification about this ticket.</summary>
+        public bool HasNews { get; set; }
 
         // Left empty, and so out of the response, when the viewer is a client.
         public int? AssignedToId { get; set; }

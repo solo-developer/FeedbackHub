@@ -2,9 +2,9 @@ import { Link } from 'react-router-dom';
 import Avatar from './Avatar';
 import { DueDateLabel, PriorityBadge, StatusBadge } from './TicketBadges';
 import { FeedbackBasicDetailDto } from '../types/feedback/FeedbackBasicDetailDto';
-import { ClientStatusLabels, TicketStatus, TicketStatusLabels } from '../types/feedback/TicketStatus';
+import { ClientStatusLabels, isFinished, TicketStatus, TicketStatusLabels } from '../types/feedback/TicketStatus';
 import { TicketPriority, TicketPriorityLabels } from '../types/feedback/TicketPriority';
-import { formatDate, formatToCustomDateTime } from '../utils/DateHelper';
+import { formatDate, formatToCustomDateTime, timeAgo } from '../utils/DateHelper';
 
 /** Ticket list columns for admins. */
 export const adminTicketColumns = [
@@ -45,6 +45,11 @@ export const adminTicketColumns = [
   },
 ];
 
+type TicketRow = { row: { original: FeedbackBasicDetailDto } };
+
+/** No longer means anything once a ticket is finished. */
+const targetDate = (ticket: FeedbackBasicDetailDto) => (ticket.DueDate && !isFinished(ticket.Status) ? formatDate(ticket.DueDate) : '');
+
 /** Ticket list columns for clients. */
 export const clientTicketColumns = [
   { id: 'TicketId', header: 'Ticket Id', exportOnly: true, exportValue: (row: FeedbackBasicDetailDto) => `#${row.TicketId}` },
@@ -59,13 +64,20 @@ export const clientTicketColumns = [
     exportable: false,
     cell: ({ row: { original: ticket } }: any) => (
       <>
-        <Link to={`/feedback/${ticket.Id}`} className="fh-ticket-title">{ticket.Title}</Link>
+        <Link to={`/feedback/${ticket.Id}`} className={`fh-ticket-title ${ticket.HasNews ? 'news' : ''}`}>{ticket.Title}{ticket.HasNews && <span className="visually-hidden"> (has news)</span>}</Link>
         <span className="fh-sub">#{ticket.TicketId} · {ticket.FeedbackType}</span>
       </>
     ),
   },
   { id: 'Status', header: 'Status', cell: ({ row }: any) => <StatusBadge status={row.original.Status} />, exportValue: (row: any) => ClientStatusLabels[row.Status as TicketStatus] },
   { id: 'Priority', header: 'Priority', cell: ({ row }: any) => <PriorityBadge priority={row.original.Priority} />, exportValue: (row: any) => TicketPriorityLabels[row.Priority as TicketPriority] },
+  { id: 'DueDate', header: 'Target Date', cell: ({ row }: TicketRow) => targetDate(row.original), exportValue: targetDate },
+  {
+    id: 'LastUpdated',
+    header: 'Last Updated',
+    cell: ({ row }: TicketRow) => <span title={formatToCustomDateTime(row.original.LastUpdated)}>{timeAgo(row.original.LastUpdated)}</span>,
+    exportValue: (row: FeedbackBasicDetailDto) => formatToCustomDateTime(row.LastUpdated),
+  },
   {
     id: 'Raised',
     header: 'Raised',

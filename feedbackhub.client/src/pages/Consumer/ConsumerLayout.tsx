@@ -1,25 +1,21 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { NavDropdown } from 'react-bootstrap';
-import { faBell, faGauge, faMagnifyingGlass, faPlus } from '@fortawesome/free-solid-svg-icons';
+import { faBell, faGauge, faInbox, faMagnifyingGlass, faPlus } from '@fortawesome/free-solid-svg-icons';
 import AppShell, { NavSection } from '../../components/AppShell';
 import { useAppSwitcher } from '../../contexts/AppSwitcherContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useUser } from '../../contexts/UserContext';
 import { ApplicationDto } from '../../types/application/ApplicationDto';
-import { TICKET_STATUS_ORDER, TicketStatus, TicketStatusLabels } from '../../types/feedback/TicketStatus';
 
 const sections: NavSection[] = [
   {
     items: [
       { to: '/consumer/dashboard', label: 'Dashboard', icon: faGauge },
       { to: '/consumer/feedback/new', label: 'New Feedback', icon: faPlus },
+      { to: '/consumer/feedbacks', label: 'All Tickets', icon: faInbox },
       { to: '/consumer/search', label: 'Search', icon: faMagnifyingGlass },
     ],
-  },
-  {
-    label: 'Feedback',
-    items: TICKET_STATUS_ORDER.map(status => ({ to: `/consumer/feedbacks/${TicketStatus[status]}`, label: TicketStatusLabels[status], dotClass: `fh-dot-${status}` })),
   },
   {
     label: 'Settings',

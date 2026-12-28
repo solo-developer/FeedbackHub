@@ -23,8 +23,9 @@ namespace FeedbackHub.Domain.Services.Implementations
         private readonly IBaseRepository<UserDetail> _userRepo;
         private readonly IBaseRepository<FeedbacksLink> _feedbacksLinkRepo;
         private readonly IResponseTargetService _responseTargetService;
+        private readonly INotificationRepository _notificationRepo;
 
-        public FeedbackService(IBaseRepository<Feedback> repo, ITicketSequenceRepository ticketSequenceRepo, IAttachmentService attachmentService, ITicketAccessService ticketAccessService, ITicketNotificationService ticketNotificationService, IBaseRepository<UserDetail> userRepo, IBaseRepository<FeedbacksLink> feedbacksLinkRepo, IResponseTargetService responseTargetService)
+        public FeedbackService(IBaseRepository<Feedback> repo, ITicketSequenceRepository ticketSequenceRepo, IAttachmentService attachmentService, ITicketAccessService ticketAccessService, ITicketNotificationService ticketNotificationService, IBaseRepository<UserDetail> userRepo, IBaseRepository<FeedbacksLink> feedbacksLinkRepo, IResponseTargetService responseTargetService, INotificationRepository notificationRepo)
         {
             _repo = repo;
             _ticketSequenceRepo = ticketSequenceRepo;
@@ -34,6 +35,7 @@ namespace FeedbackHub.Domain.Services.Implementations
             _userRepo = userRepo;
             _feedbacksLinkRepo = feedbacksLinkRepo;
             _responseTargetService = responseTargetService;
+            _notificationRepo = notificationRepo;
         }
 
         public async Task<PaginatedDataResponseDto<FeedbackBasicDetailDto>> GetAsync<TFilterDto>(GenericDto<TFilterDto> request) where TFilterDto : FeedbackFilterDto
@@ -136,13 +138,14 @@ namespace FeedbackHub.Domain.Services.Implementations
         {
             var totalCount = await queryable.CountAsync();
 
-            queryable = queryable.OrderByDescending(a => a.ModifiedDate);
+            queryable = viewer.IsAdmin ? queryable.OrderByDescending(a => a.ModifiedDate) : queryable.OrderByDescending(a => a.ClientUpdatedDate);
             if (!isForExport)
             {
                 queryable = queryable.Skip(skip).Take(take);
             }
 
-            var feedbacks = await queryable.Select(MapToFeedbackBasicDetail(viewer.IsAdmin)).ToListAsync();
+            var feedbacks = await queryable.Select(MapToFeedbackBasicDetail(viewer)).ToListAsync();
+            feedbacks.ForEach(SetTimeZone);
 
             return new PaginatedDataResponseDto<FeedbackBasicDetailDto>
             {
@@ -152,8 +155,15 @@ namespace FeedbackHub.Domain.Services.Implementations
 
         }
 
-        private Expression<Func<Feedback, FeedbackBasicDetailDto>> MapToFeedbackBasicDetail(bool forAdmin)
+        /// <summary>Stored in server time; sent in UTC so browsers show it in local time.</summary>
+        private static void SetTimeZone(FeedbackBasicDetailDto ticket) =>
+            ticket.LastUpdated = DateTime.SpecifyKind(ticket.LastUpdated, DateTimeKind.Local).ToUniversalTime();
+
+        private Expression<Func<Feedback, FeedbackBasicDetailDto>> MapToFeedbackBasicDetail(TicketViewer viewer)
         {
+            var forAdmin = viewer.IsAdmin;
+            var userId = viewer.UserId;
+            var unread = _notificationRepo.GetQueryableWithNoTracking().Where(a => a.UserId == userId && a.ReadAt == null);
             return a => new FeedbackBasicDetailDto
             {
                 Id = a.Id,
@@ -166,6 +176,8 @@ namespace FeedbackHub.Domain.Services.Implementations
                 Application = a.Application.Name,
                 Priority = a.Priority,
                 Status = a.Status,
+                LastUpdated = forAdmin ? a.ModifiedDate : a.ClientUpdatedDate,
+                HasNews = unread.Any(b => b.FeedbackId == a.Id),
                 AssignedToId = forAdmin ? a.AssignedToId : null,
                 AssignedTo = forAdmin && a.AssignedTo != null ? a.AssignedTo.FullName : null,
                 DueDate = a.DueDate
@@ -187,6 +199,7 @@ namespace FeedbackHub.Domain.Services.Implementations
                 Application = a.Application.Name,
                 Priority = a.Priority,
                 Status = a.Status,
+                LastUpdated = forAdmin ? a.ModifiedDate : a.ClientUpdatedDate,
                 Description = a.Description,
                 Version = a.Version,
                 EnteredBy = a.EnteredBy != null ? a.EnteredBy.FullName : null,
@@ -270,6 +283,8 @@ namespace FeedbackHub.Domain.Services.Implementations
             var viewer = await _ticketAccessService.EnsureCanAccessAsync(userId, id);
             var feedback = await _repo.GetQueryable().Where(a => a.Id == id).Select(MapToFeedbackDetail(viewer.IsAdmin)).FirstOrDefaultAsync();
             if (feedback == null) throw new ItemNotFoundException("Feedback detail not found.");
+
+            SetTimeZone(feedback);
 
             var changes = await _repo.GetQueryableWithNoTracking().Where(a => a.Id == id).SelectMany(a => a.Revisions).Where(TicketRules.ChangesStatus)
                 .OrderBy(a => a.ChangedAt).ThenBy(a => a.Id)
@@ -497,7 +512,7 @@ namespace FeedbackHub.Domain.Services.Implementations
             {
                 await _attachmentService.SaveAsync(entity.Id, dto.LoggedInUserId, files);
                 entity.RecordAttachmentsAdded(files.Select(a => Path.GetFileName(a.FileName)), dto.LoggedInUserId);
-                await _repo.UpdateAsync(entity, entity.Id);
+                await SaveChangesAsync(entity);
 
                 tx.Complete();
             }
@@ -731,9 +746,10 @@ namespace FeedbackHub.Domain.Services.Implementations
         public async Task<FeedbackBasicDetailDto> GetByTicketIdAsync(int ticketId, int userId)
         {
             var viewer = await _ticketAccessService.GetViewerAsync(userId);
-            var feedback = await _repo.GetQueryable().Where(a => a.TicketId == ticketId).Where(viewer.CanView()).Select(MapToFeedbackBasicDetail(viewer.IsAdmin)).FirstOrDefaultAsync()
+            var feedback = await _repo.GetQueryable().Where(a => a.TicketId == ticketId).Where(viewer.CanView()).Select(MapToFeedbackBasicDetail(viewer)).FirstOrDefaultAsync()
                 ?? throw new ItemNotFoundException("Ticket not found.");
 
+            SetTimeZone(feedback);
             return feedback;
         }
 

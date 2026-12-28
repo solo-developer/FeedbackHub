@@ -259,6 +259,9 @@ namespace FeedbackHub.Infrastructure.Migrations
                     b.Property<DateOnly?>("AutomaticDueDateFrom")
                         .HasColumnType("date");
 
+                    b.Property<DateTime>("ClientUpdatedDate")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("CreatedDate")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")

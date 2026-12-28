@@ -20,7 +20,8 @@ namespace FeedbackHub.Domain.Entities
             SetDescription(description);
             this.UserId = userId;
             this.CreatedDate = DateTime.Now;
-            this.ModifiedDate = DateTime.Now;
+            this.ModifiedDate = this.CreatedDate;
+            this.ClientUpdatedDate = this.CreatedDate;
         }
 
         /// <summary>Sets the due date of a new ticket from its priority.</summary>
@@ -118,7 +119,7 @@ namespace FeedbackHub.Domain.Entities
             this.AssignedTo = assignedTo;
             this.AssignedToId = assignedTo?.Id;
             this.DueDate = dueDate;
-            MarkChanged();
+            MarkChanged(revision);
         }
 
         public void UpdateStatus(int userId, TicketStatus status, ResponseTargetsDto? targets = null, string? reason = null) =>
@@ -139,7 +140,7 @@ namespace FeedbackHub.Domain.Entities
             }
             this.Status = status;
             this.DueDate = dueDate;
-            MarkChanged();
+            MarkChanged(revision);
         }
 
         /// <summary>
@@ -184,10 +185,16 @@ namespace FeedbackHub.Domain.Entities
             this.DescriptionText = HtmlText.ToPlainText(description);
         }
 
-        private void MarkChanged()
+        private void MarkChanged(FeedbackRevision revision)
+        {
+            RecordActivity(isShownToClient: revision.ChangedFields.Any(a => !TicketRules.AdminOnlyFields.Contains(a.FieldName)));
+            this.Version++;
+        }
+
+        private void RecordActivity(bool isShownToClient)
         {
             this.ModifiedDate = DateTime.Now;
-            this.Version++;
+            if (isShownToClient) this.ClientUpdatedDate = this.ModifiedDate;
         }
 
         /// <summary>Call before changing a ticket with what the user was looking at, so newer changes are not undone.</summary>
@@ -222,7 +229,12 @@ namespace FeedbackHub.Domain.Entities
         /// <summary>The due date people were last reminded of.</summary>
         public DateOnly? DueReminderFor { get; private set; }
 
+        /// <summary>The last change, comment, internal note or file.</summary>
         public DateTime ModifiedDate { get; private set; }
+        /// <summary>
+        /// The last of those that clients can see. Kept apart, so that they do not notice internal notes and changes of assignee.
+        /// </summary>
+        public DateTime ClientUpdatedDate { get; private set; }
 
         /// <summary>Goes up with every change to the fields above. Comments, files and links do not count.</summary>
         public int Version { get; private set; } = 1;
@@ -247,6 +259,7 @@ namespace FeedbackHub.Domain.Entities
         public void AddComment(string comment, int userId, bool isInternal = false, bool isFromClient = false)
         {
             this.Histories.Add(new FeedbackHistory(this.Id, userId, comment, DateTime.Now, isInternal));
+            RecordActivity(isShownToClient: !isInternal);
             if (isFromClient && this.Status == TicketStatus.WaitingForClient)
                 ChangeStatus(userId, TicketStatus.InProgress, targets: null, reason: null, isClient: true);
         }
@@ -314,6 +327,7 @@ namespace FeedbackHub.Domain.Entities
             var revision = new FeedbackRevision(this.Id, userId);
             foreach (var fileName in fileNames) TrackChangeIfDifferent(revision, TrackedField.Attachment, null, fileName);
             this.Revisions.Add(revision);
+            RecordActivity(isShownToClient: true);
         }
 
         public void RecordAttachmentRemoved(string fileName, int userId)
@@ -321,6 +335,7 @@ namespace FeedbackHub.Domain.Entities
             var revision = new FeedbackRevision(this.Id, userId);
             TrackChangeIfDifferent(revision, TrackedField.Attachment, fileName, null);
             this.Revisions.Add(revision);
+            RecordActivity(isShownToClient: true);
         }
 
         private void TrackChangeIfDifferent(FeedbackRevision revision, TrackedField field, string? oldValue, string? newValue)

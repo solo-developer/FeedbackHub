@@ -143,6 +143,8 @@ namespace FeedbackHub.Domain.Helpers
                     case "updated":
                     {
                         var (from, to) = ReadTimes(value);
+                        // Clients must not find out about activity they are not shown.
+                        if (!_viewer.IsAdmin) return a => a.ClientUpdatedDate >= from && a.ClientUpdatedDate <= to;
                         return a => a.ModifiedDate >= from && a.ModifiedDate <= to;
                     }
                     case "client" when _viewer.IsAdmin:

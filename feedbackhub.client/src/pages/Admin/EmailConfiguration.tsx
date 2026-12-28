@@ -67,7 +67,7 @@ const EmailConfiguration: React.FC = () => {
 
     const [config, setConfig] = useState<EmailConfig>({
         Host: '',
-        EncryptionMethod: 0,
+        EncryptionMethod: 2, // STARTTLS, which goes with the port
         Port: 587, // Default SMTP port
         SenderEmail: '',
         Username: '',
@@ -175,7 +175,6 @@ const EmailConfiguration: React.FC = () => {
                                     }))
                                 }
                             >
-                                <option value="">-- Select Encryption --</option>
                                 {encryptionMethods.map((method) => (
                                     <option key={method.Value} value={method.Value}>
                                         {method.Label}

@@ -30,7 +30,7 @@ namespace FeedbackHub.Domain.Services.Implementations
             var password = emailSettings.FirstOrDefault(a => a.Key.Equals(Constants.EMAIL_PASSWORD_SETTINGS_KEY))?.Value;
             var senderEmail = emailSettings.FirstOrDefault(a => a.Key.Equals(Constants.EMAIL_SENDER_SETTINGS_KEY))?.Value;
 
-            return new EmailSettingDto(emailHost, emailPort == default ? 0 : int.Parse(emailPort), string.IsNullOrEmpty(emailEncryptionMethod) ? EmailEncryptionMethod.None.ToString() : emailEncryptionMethod, username, string.IsNullOrEmpty(password) ? string.Empty : _aESEncryptionHelper.Decrypt(password), senderEmail);
+            return new EmailSettingDto(emailHost, emailPort == default ? 0 : int.Parse(emailPort), string.IsNullOrEmpty(emailEncryptionMethod) ? EmailEncryptionMethod.TLS.ToString() : emailEncryptionMethod, username, string.IsNullOrEmpty(password) ? string.Empty : _aESEncryptionHelper.Decrypt(password), senderEmail);
         }
 
         public async Task<SavedEmailSettingDto> GetSavedAsync()

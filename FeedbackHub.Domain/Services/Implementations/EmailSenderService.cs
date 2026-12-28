@@ -1,9 +1,12 @@
 ﻿using FeedbackHub.Domain.Dto;
 using FeedbackHub.Domain.Exceptions;
+using FeedbackHub.Domain.Helpers;
 using FeedbackHub.Domain.Services.Interface;
+using MailKit;
+using MailKit.Net.Smtp;
 using Microsoft.Extensions.DependencyInjection;
-using System.Net;
-using System.Net.Mail;
+using MimeKit;
+using MimeKit.Text;
 
 namespace FeedbackHub.Domain.Services.Implementations
 {
@@ -29,26 +32,26 @@ namespace FeedbackHub.Domain.Services.Implementations
                 if (string.IsNullOrEmpty(senderEmail))
                     throw new ItemNotFoundException("Email setting is not saved.");
 
-                var mailMessage = new MailMessage
+                using var mailMessage = new MimeMessage
                 {
-                    From = new MailAddress(senderEmail),
                     Subject = message.Subject,
-                    Body = message.Body,
-                    IsBodyHtml = message.IsHtml
+                    Body = new TextPart(message.IsHtml ? TextFormat.Html : TextFormat.Plain) { Text = message.Body }
                 };
+                mailMessage.From.Add(MailboxAddress.Parse(senderEmail));
 
                 foreach (var recipient in message.To)
                 {
-                    mailMessage.To.Add(recipient);
+                    mailMessage.To.Add(MailboxAddress.Parse(recipient));
                 }
 
-                var smtpClient = new SmtpClient(mailSetting.Host, mailSetting.Port)
-                {
-                    Credentials = new NetworkCredential(mailSetting.Username, mailSetting.Password),
-                    EnableSsl = true
-                };
-
-                await smtpClient.SendMailAsync(mailMessage);
+                // Certificates are checked, but not whether they were revoked: many mail servers cannot be asked.
+                using var smtpClient = new SmtpClient { CheckCertificateRevocation = false };
+                await smtpClient.ConnectAsync(mailSetting.Host, mailSetting.Port, EmailSecurity.For(mailSetting.EncryptionMethod));
+                // Some servers inside a company accept email without logging in.
+                if (smtpClient.Capabilities.Contains(SmtpCapability.Authentication))
+                    await smtpClient.AuthenticateAsync(mailSetting.Username, mailSetting.Password);
+                await smtpClient.SendAsync(mailMessage);
+                await smtpClient.DisconnectAsync(true);
             }
             catch (Exception ex)
             {

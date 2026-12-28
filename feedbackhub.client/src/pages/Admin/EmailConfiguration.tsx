@@ -10,7 +10,9 @@ interface EmailConfig {
     Port: number;
     SenderEmail: string;
     Username: string;
+    /** Only what is typed here. The saved password is not sent to the browser. */
     Password: string;
+    HasPassword?: boolean;
 }
 type EmailEncryptionMethod = {
     Label: string;
@@ -30,7 +32,7 @@ const EmailConfiguration: React.FC = () => {
 
             const response = await api.get('/email-setting');
             if (isSuccess(response)) {
-                setConfig(parseData<EmailConfig>(response));
+                setConfig({ ...parseData<EmailConfig>(response), Password: '' });
             }
             else {
                 showToast(parseMessage(response), parseResponseType(response), {
@@ -65,7 +67,7 @@ const EmailConfiguration: React.FC = () => {
 
     const [config, setConfig] = useState<EmailConfig>({
         Host: '',
-        EncryptionMethod: 0,
+        EncryptionMethod: 2, // STARTTLS, which goes with the port
         Port: 587, // Default SMTP port
         SenderEmail: '',
         Username: '',
@@ -86,7 +88,7 @@ const EmailConfiguration: React.FC = () => {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
-        if (!config.Host || !config.SenderEmail || !config.Username || !config.Password) {
+        if (!config.Host || !config.SenderEmail || !config.Username || !(config.Password || config.HasPassword)) {
             setError('All fields are required');
             return;
         }
@@ -97,6 +99,7 @@ const EmailConfiguration: React.FC = () => {
                 autoClose: 3000,
                 draggable: true
             });
+            if (isSuccess(response)) setConfig(prevState => ({ ...prevState, Password: '', HasPassword: true }));
 
         } catch (err) {
             setError('Failed to save email setting');
@@ -172,7 +175,6 @@ const EmailConfiguration: React.FC = () => {
                                     }))
                                 }
                             >
-                                <option value="">-- Select Encryption --</option>
                                 {encryptionMethods.map((method) => (
                                     <option key={method.Value} value={method.Value}>
                                         {method.Label}
@@ -208,9 +210,13 @@ const EmailConfiguration: React.FC = () => {
                                 name="Password"
                                 value={config.Password}
                                 onChange={handleChange}
-                                placeholder="Enter password"
-                                required
+                                placeholder={config.HasPassword ? 'Saved' : 'Enter password'}
+                                autoComplete="new-password"
+                                aria-describedby="password-help"
+                                required={!config.HasPassword}
                             />
+                            {config.HasPassword &&
+                                <div id="password-help" className="form-text">A password is saved. Leave this empty to keep it.</div>}
                         </div>
                     </div>
                     <div className='row pull-right'>

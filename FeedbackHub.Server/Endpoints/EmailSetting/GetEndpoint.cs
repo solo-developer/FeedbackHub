@@ -23,7 +23,7 @@ namespace FeedbackHub.Server.Endpoints.EmailSetting
         {
             return ApiHandler.HandleAsync(async () =>
             {
-                var emailSetting = await _emailSettingService.GetEmailSettingAsync();
+                var emailSetting = await _emailSettingService.GetSavedAsync();
                 return emailSetting; 
             }, "Failed to get email setting"); 
         }

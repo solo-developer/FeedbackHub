@@ -1,5 +1,6 @@
 ﻿using Ardalis.ApiEndpoints;
 using FeedbackHub.Domain;
+using FeedbackHub.Domain.Dto;
 using FeedbackHub.Domain.Enums;
 using FeedbackHub.Domain.Extensions;
 using FeedbackHub.Server.Helpers;
@@ -15,7 +16,7 @@ namespace FeedbackHub.Server.Endpoints.EmailSetting
         [HttpGet("email-encryption-methods")]
         public override async Task<IActionResult> HandleAsync(CancellationToken cancellationToken = default)
         {
-            var options = EnumExtensions.ToOptions<EmailEncryptionMethod>();
+            var options = Enum.GetValues<EmailEncryptionMethod>().Select(a => new EnumOptionDto { Label = a.GetDisplayName(), Value = (int)a }).ToList();
             return ApiResponse.Success(options);
         }
     }

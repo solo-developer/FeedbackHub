@@ -24,6 +24,7 @@ namespace FeedbackHub.Infrastructure.EFConfigurations
             builder.HasMany(c => c.RegistrationRequests)
                 .WithOne(r => r.Client) 
                 .HasForeignKey(r => r.ClientId)
+                .IsRequired(false)
                 .OnDelete(DeleteBehavior.Cascade); 
             
             builder.HasMany(c => c.AppSubscriptions)

@@ -1,8 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { AuthLayout } from '../../components/Brand';
 import { RegistrationSaveRequestDto } from '../../types/account/RegistrationSaveRequestDto';
-import { ClientDto } from '../../types/client/ClientDto';
-import { fetchClients } from '../../services/ClientService';
 import { useToast } from '../../contexts/ToastContext';
 import { requestRegistration } from '../../services/RegistrationService';
 import { Link, useNavigate } from 'react-router-dom';
@@ -10,46 +8,28 @@ import { Link, useNavigate } from 'react-router-dom';
 const RegistrationPage: React.FC = () => {
     const { showToast } = useToast();
     const navigate = useNavigate();
-    const [clients, setClients] = useState<ClientDto[]>([]);
     const [formData, setFormData] = useState<RegistrationSaveRequestDto>({
-        ClientId: 0,
+        CompanyName: '',
         FullName: '',
         Email: '',
     });
 
     const [errors, setErrors] = useState<{ [key: string]: string }>({});
 
-    useEffect(() => {
-        getClients();
-    }, []);
-
-    const getClients = async () => {
-        var response = await fetchClients();
-        if (response.Success) {
-            setClients(response.Data);
-        }
-        else {
-            showToast(response.Message, response.ResponseType, {
-                autoClose: 3000,
-                draggable: true
-            });
-        }
-    }
-
     const handleChange = (
-        e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
+        e: React.ChangeEvent<HTMLInputElement>
     ) => {
         const { name, value } = e.target;
         setFormData((prev) => ({
             ...prev,
-            [name]: name === 'ClientId' ? parseInt(value) : value,
+            [name]: value,
         }));
     };
 
     const validate = () => {
         const newErrors: { [key: string]: string } = {};
 
-        if (!formData.ClientId) newErrors.clientId = 'Client is required';
+        if (!formData.CompanyName.trim()) newErrors.companyName = 'Company name or code is required';
         if (!formData.FullName.trim()) newErrors.fullName = 'Full Name is required';
         if (!formData.Email.trim()) {
             newErrors.email = 'Email is required';
@@ -85,26 +65,22 @@ const RegistrationPage: React.FC = () => {
         <AuthLayout>
             <h2>Request registration</h2>
             <form onSubmit={handleSubmit}>
-                {/* Client Dropdown */}
+                {/* Company */}
                 <div className="mb-3">
-                    <label htmlFor="clientId" className="form-label">Client</label>
-                    <select
-                        id="clientId"
-                        name="ClientId"
-                        className="form-select"
-                        value={formData.ClientId}
+                    <label htmlFor="companyName" className="form-label">Company Name or Code</label>
+                    <input
+                        type="text"
+                        id="companyName"
+                        name="CompanyName"
+                        className="form-control"
+                        placeholder="Enter your company name or code"
+                        value={formData.CompanyName}
                         onChange={handleChange}
+                        maxLength={255}
                         required
-                    >
-                        <option value={0}>-- Select Client --</option>
-                        {clients.map((client) => (
-                            <option key={client.Id} value={client.Id}>
-                                {client.Name}
-                            </option>
-                        ))}
-                    </select>
-                    {errors.clientId && (
-                        <div className="text-danger small">{errors.clientId}</div>
+                    />
+                    {errors.companyName && (
+                        <div className="text-danger small">{errors.companyName}</div>
                     )}
                 </div>
 

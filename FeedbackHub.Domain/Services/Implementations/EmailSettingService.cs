@@ -30,11 +30,27 @@ namespace FeedbackHub.Domain.Services.Implementations
             var password = emailSettings.FirstOrDefault(a => a.Key.Equals(Constants.EMAIL_PASSWORD_SETTINGS_KEY))?.Value;
             var senderEmail = emailSettings.FirstOrDefault(a => a.Key.Equals(Constants.EMAIL_SENDER_SETTINGS_KEY))?.Value;
 
-            return new EmailSettingDto(emailHost, emailPort == default ? 0 : int.Parse(emailPort), string.IsNullOrEmpty(emailEncryptionMethod) ? EmailEncryptionMethod.None.ToString() : emailEncryptionMethod, username, string.IsNullOrEmpty(password) ? string.Empty : _aESEncryptionHelper.Decrypt(password), senderEmail);
+            return new EmailSettingDto(emailHost, emailPort == default ? 0 : int.Parse(emailPort), string.IsNullOrEmpty(emailEncryptionMethod) ? EmailEncryptionMethod.TLS.ToString() : emailEncryptionMethod, username, string.IsNullOrEmpty(password) ? string.Empty : _aESEncryptionHelper.Decrypt(password), senderEmail);
+        }
+
+        public async Task<SavedEmailSettingDto> GetSavedAsync()
+        {
+            var setting = await GetEmailSettingAsync();
+            return new SavedEmailSettingDto
+            {
+                Host = setting.Host,
+                Port = setting.Port,
+                EncryptionMethod = setting.EncryptionMethod,
+                SenderEmail = setting.SenderEmail,
+                Username = setting.Username,
+                HasPassword = !string.IsNullOrEmpty(setting.Password)
+            };
         }
 
         public async Task SaveAsync(EmailSettingDto emailSettingDto)
         {
+            var password = EmailPasswordRules.PasswordToSave(emailSettingDto, await GetEmailSettingAsync());
+
             using (TransactionScope tx = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
             {
                 var emailSettings = await _settingRepo.GetQueryable().Where(a => a.Group.Equals(Constants.EMAIL_SETTING_GROUP)).ToListAsync();
@@ -64,7 +80,7 @@ namespace FeedbackHub.Domain.Services.Implementations
                 var passwordSetting = emailSettings.FirstOrDefault(a => a.Key.Equals(Constants.EMAIL_PASSWORD_SETTINGS_KEY)) ?? new Setting(Constants.EMAIL_PASSWORD_SETTINGS_KEY, string.Empty, Constants.EMAIL_SETTING_GROUP); ;
 
 
-                CopyValues(ref passwordSetting, Constants.EMAIL_PASSWORD_SETTINGS_KEY, _aESEncryptionHelper.Encrypt(emailSettingDto.Password), Constants.EMAIL_SETTING_GROUP);
+                CopyValues(ref passwordSetting, Constants.EMAIL_PASSWORD_SETTINGS_KEY, _aESEncryptionHelper.Encrypt(password), Constants.EMAIL_SETTING_GROUP);
                 await _settingRepo.AddOrUpdateAsync(passwordSetting, passwordSetting.Id);
 
                 var senderEmailSetting = emailSettings.FirstOrDefault(a => a.Key.Equals(Constants.EMAIL_SENDER_SETTINGS_KEY)) ?? new Setting(Constants.EMAIL_SENDER_SETTINGS_KEY, string.Empty, Constants.EMAIL_SETTING_GROUP);

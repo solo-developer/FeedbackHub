@@ -28,7 +28,7 @@ namespace FeedbackHub.Domain.Services.Implementations
         {
             var viewer = await _ticketAccessService.GetViewerAsync(userId);
             var groups = await CountAsync(VisibleTickets(viewer)
-                .Select(a => new TicketRow { OwnerId = a.User.RegistrationRequest.ClientId, Status = a.Status, AssignedToId = a.AssignedToId, DueDate = a.DueDate, CreatedDate = a.CreatedDate }));
+                .Select(a => new TicketRow { OwnerId = a.User.RegistrationRequest.ClientId!.Value, Status = a.Status, AssignedToId = a.AssignedToId, DueDate = a.DueDate, CreatedDate = a.CreatedDate }));
 
             var withTickets = groups.Select(a => a.OwnerId).Distinct().ToList();
             var assigned = viewer.Accesses.Select(a => a.ClientId).Distinct().ToList();

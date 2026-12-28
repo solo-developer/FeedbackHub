@@ -15,13 +15,15 @@ namespace FeedbackHub.Domain.Services.Implementations
     public class RegistrationRequestService : IRegistrationRequestService
     {
         private readonly IBaseRepository<RegistrationRequest> _registrationRequestRepo;
+        private readonly IBaseRepository<Client> _clientRepo;
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly IEmailSenderService _emailSenderService;
         private readonly IEmailContentComposer _emailContentComposer;
 
-        public RegistrationRequestService(IBaseRepository<RegistrationRequest> registrationRequestRepo, UserManager<ApplicationUser> userManager, IEmailSenderService emailSenderService, IEmailContentComposer emailContentComposer)
+        public RegistrationRequestService(IBaseRepository<RegistrationRequest> registrationRequestRepo, IBaseRepository<Client> clientRepo, UserManager<ApplicationUser> userManager, IEmailSenderService emailSenderService, IEmailContentComposer emailContentComposer)
         {
             _registrationRequestRepo = registrationRequestRepo;
+            _clientRepo = clientRepo;
             _userManager = userManager;
             _emailSenderService = emailSenderService;
             _emailContentComposer = emailContentComposer;
@@ -35,7 +37,12 @@ namespace FeedbackHub.Domain.Services.Implementations
                 regRequest = await _registrationRequestRepo.GetByIdAsync(dto.RegistrationRequestId);
                 if (regRequest == null) throw new ItemNotFoundException("Registration not found");
 
-                var userDetail = UserDetail.CreateClientUser(regRequest.Id, regRequest.FullName, regRequest.Email.Value,regRequest.ClientId, dto.ApplicationIds);
+                var client = await _clientRepo.GetByIdAsync(dto.ClientId);
+                if (client is not { IsEnabled: true }) throw new InvalidValueException("Choose the client this person belongs to.");
+                if (dto.ApplicationIds.Except(client.AppSubscriptions.Select(a => a.ApplicationId)).Any())
+                    throw new InvalidValueException($"{client.Name} does not use all of the chosen applications.");
+
+                var userDetail = UserDetail.CreateClientUser(regRequest.Id, regRequest.FullName, regRequest.Email.Value, client.Id, dto.ApplicationIds);
 
                 var appUser = userDetail.ApplicationUser;
                 var result = await _userManager.CreateAsync(appUser, dto.Password);
@@ -44,7 +51,7 @@ namespace FeedbackHub.Domain.Services.Implementations
 
                 await _userManager.AddToRoleAsync(appUser, Constants.CLIENT_ROLE);
 
-                regRequest.AcceptRegistration(userDetail);
+                regRequest.AcceptRegistration(userDetail, client.Id);
                 await _registrationRequestRepo.UpdateAsync(regRequest, regRequest.Id);
                 tx.Complete();
             }
@@ -90,9 +97,10 @@ namespace FeedbackHub.Domain.Services.Implementations
                 IsUser = a.ConvertedUserId != null,
                 RequestedAt = a.RequestedAt,
                 Email = a.Email,
-                Client = new ClientDto
+                CompanyName = a.CompanyName,
+                Client = a.Client == null ? null : new ClientDto
                 {
-                    Id = a.ClientId,
+                    Id = a.Client.Id,
                     Name = a.Client.Name,
                     Code = a.Client.Code
                 }

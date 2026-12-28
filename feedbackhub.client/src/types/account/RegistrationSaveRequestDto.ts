@@ -1,5 +1,6 @@
 export interface RegistrationSaveRequestDto {
-  ClientId: number;
+  /** Name or code of the company, as typed. */
+  CompanyName: string;
   FullName: string;
   Email: string;
 }

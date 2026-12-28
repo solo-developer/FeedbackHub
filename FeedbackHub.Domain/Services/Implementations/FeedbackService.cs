@@ -395,7 +395,7 @@ namespace FeedbackHub.Domain.Services.Implementations
         }
 
         private static bool CanBeAssigned(Feedback ticket, TicketViewer? activeAdmin) =>
-            activeAdmin != null && activeAdmin.CanSee(ticket.User.RegistrationRequest.ClientId, ticket.ApplicationId);
+            activeAdmin != null && activeAdmin.CanSee(ticket.User.RegistrationRequest.ClientId!.Value, ticket.ApplicationId);
 
         public async Task<FeedbackBulkUpdateResultDto> BulkUpdateAsync(GenericDto<FeedbackBulkUpdateDto> dto)
         {
@@ -463,7 +463,7 @@ namespace FeedbackHub.Domain.Services.Implementations
             {
                 await _ticketAccessService.EnsureCanAccessAsync(userId, feedbackId.Value);
                 var ticket = await _repo.GetQueryableWithNoTracking().Where(a => a.Id == feedbackId)
-                    .Select(a => new { a.User.RegistrationRequest.ClientId, a.ApplicationId }).SingleAsync();
+                    .Select(a => new { ClientId = a.User.RegistrationRequest.ClientId!.Value, a.ApplicationId }).SingleAsync();
                 admins = admins.Where(a => a.CanSee(ticket.ClientId, ticket.ApplicationId)).ToList();
             }
 

@@ -5,7 +5,8 @@ export enum NotificationTriggerStateLevel {
   Declined = 3,
   Resolved = 4,
   OnHold = 5,
-  InProgress = 6
+  InProgress = 6,
+  WaitingForClient = 7
 }
 
 export interface UserFeedbackEmailSubscription {  

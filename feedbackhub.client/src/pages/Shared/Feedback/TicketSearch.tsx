@@ -9,7 +9,7 @@ import { useToast } from '../../../contexts/ToastContext';
 import { searchTicketsAsync } from '../../../services/FeedbackService';
 import { FeedbackBasicDetailDto } from '../../../types/feedback/FeedbackBasicDetailDto';
 import { TicketPriorityLabels } from '../../../types/feedback/TicketPriority';
-import { TICKET_STATUS_ORDER, TicketStatusLabels } from '../../../types/feedback/TicketStatus';
+import { ClientStatusLabels, TICKET_STATUS_ORDER, TicketStatus, TicketStatusLabels } from '../../../types/feedback/TicketStatus';
 import { QueryField } from '../../../utils/ticketQuery';
 import { useTicketOptions } from '../../../utils/useTicketOptions';
 import { useUrlFilters } from '../../../utils/useUrlFilters';
@@ -18,7 +18,9 @@ const toValue = (label: string) => ({ value: label.toLowerCase().replace(' ', '-
 const named = (options: { label: string }[]) => [...new Set(options.map(option => option.label))].map(label => ({ value: label, label }));
 
 const ME = { value: 'me', label: 'Me' };
-const STATUSES = TICKET_STATUS_ORDER.map(status => toValue(TicketStatusLabels[status]));
+/** The server knows statuses by name, such as "in-progress", whatever they are called on screen. */
+const statusValues = (labels: Record<TicketStatus, string>) =>
+  TICKET_STATUS_ORDER.map(status => ({ value: TicketStatus[status].replace(/(?!^)[A-Z]/g, '-$&').toLowerCase(), label: labels[status] }));
 const PRIORITIES = Object.values(TicketPriorityLabels).map(toValue);
 const PAST_DATES = [
   { value: 'today', label: 'Today' },
@@ -40,6 +42,7 @@ const ADMIN_EXAMPLES = [
 ];
 const CLIENT_EXAMPLES = [
   { label: 'Raised by me, not closed', query: 'raised-by:me -status:closed' },
+  { label: 'Waiting for my reply', query: 'status:waiting-for-client raised-by:me' },
   { label: 'Waiting for my confirmation', query: 'status:resolved raised-by:me' },
   { label: 'Important in the last 30 days', query: 'priority:high,critical raised:>=today-30d' },
 ];
@@ -67,7 +70,7 @@ const TicketSearchPage: React.FC<TicketSearchPageProps> = ({ isAdmin = false, ap
   const request = { Query: query, Take: filters.pageSize, Skip: (filters.page - 1) * filters.pageSize };
 
   const fields = useMemo<QueryField[]>(() => [
-    { key: 'status', label: 'Status', values: STATUSES },
+    { key: 'status', label: 'Status', values: statusValues(isAdmin ? TicketStatusLabels : ClientStatusLabels) },
     { key: 'priority', label: 'Priority', values: PRIORITIES },
     { key: 'type', label: 'Type', values: named(options.types) },
     ...(isAdmin ? [

@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { filterLabels, FilterOption } from '../../types/feedback/DateFilterRange';
 import { FeedbackSummaryDto } from '../../types/feedback/FeedbackSummary';
-import { TICKET_STATUS_ORDER, TicketStatus, TicketStatusLabels } from '../../types/feedback/TicketStatus';
+import { TICKET_STATUS_ORDER, TicketStatus } from '../../types/feedback/TicketStatus';
+import { useStatusLabels } from '../../utils/useStatusLabels';
 import { getSummaryAsync } from '../../services/FeedbackService';
 import TrendChart from '../../components/TrendChart';
 import InlineLoader from '../../components/InlineLoader';
@@ -13,6 +14,8 @@ interface DashboardSummaryProps {
   clientId?: number;
   /** Shown beside the title. */
   action?: React.ReactNode;
+  /** Shown first, even when the figures cannot be loaded. */
+  attention?: React.ReactNode;
   /** Shown between the status cards and the charts. */
   children?: React.ReactNode;
   /** Address of the ticket list for a status. */
@@ -28,11 +31,12 @@ interface DashboardSummaryProps {
 const tickets = (count: number) => `${count} ${count === 1 ? 'ticket' : 'tickets'}`;
 
 /** Dashboard shared by admins and clients; the server decides which tickets are counted. */
-const DashboardSummary: React.FC<DashboardSummaryProps> = ({ title = 'Dashboard', clientId, action, children, statusLink, typeLink, reloadKey, ready = true }) => {
+const DashboardSummary: React.FC<DashboardSummaryProps> = ({ title = 'Dashboard', clientId, action, attention, children, statusLink, typeLink, reloadKey, ready = true }) => {
   const [range, setRange] = useState<FilterOption>('last30');
   const [summary, setSummary] = useState<FeedbackSummaryDto>();
   const [hasFailed, setHasFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const statusLabels = useStatusLabels();
 
   useEffect(() => {
     if (!ready) return;
@@ -54,6 +58,7 @@ const DashboardSummary: React.FC<DashboardSummaryProps> = ({ title = 'Dashboard'
   return (
     <>
       <div className="fh-page-head"><h1>{title}</h1>{action}</div>
+      {attention}
 
       {hasFailed ? (
         <div className="card"><div className="fh-empty">
@@ -73,7 +78,7 @@ const DashboardSummary: React.FC<DashboardSummaryProps> = ({ title = 'Dashboard'
           <div className="fh-tiles">
             {TICKET_STATUS_ORDER.map(status => (
               <Link key={status} to={statusLink(status)} className="fh-tile">
-                <span><i className={`fh-dot fh-dot-${status}`} />{TicketStatusLabels[status]}</span>
+                <span><i className={`fh-dot fh-dot-${status}`} />{statusLabels[status]}</span>
                 <strong>{count(status)}</strong>
               </Link>
             ))}

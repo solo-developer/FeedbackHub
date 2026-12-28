@@ -3,6 +3,7 @@ import { TicketStatus } from './TicketStatus';
 export interface FeedbackBulkUpdateDto {
   Ids: number[];
   Status?: TicketStatus;
+  StatusReason?: string;
   ChangeAssignee: boolean;
   AssignedToId?: number;
   ChangeDueDate: boolean;

@@ -314,6 +314,9 @@ namespace FeedbackHub.Infrastructure.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(1);
 
+                    b.Property<DateOnly?>("WaitingSince")
+                        .HasColumnType("date");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ApplicationId");
@@ -411,6 +414,10 @@ namespace FeedbackHub.Infrastructure.Migrations
 
                     b.Property<int>("FeedbackId")
                         .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
 
                     b.HasKey("Id");
 

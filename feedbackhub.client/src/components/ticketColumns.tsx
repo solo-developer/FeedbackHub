@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import Avatar from './Avatar';
 import { DueDateLabel, PriorityBadge, StatusBadge } from './TicketBadges';
 import { FeedbackBasicDetailDto } from '../types/feedback/FeedbackBasicDetailDto';
-import { TicketStatus, TicketStatusLabels } from '../types/feedback/TicketStatus';
+import { ClientStatusLabels, TicketStatus, TicketStatusLabels } from '../types/feedback/TicketStatus';
 import { TicketPriority, TicketPriorityLabels } from '../types/feedback/TicketPriority';
 import { formatDate, formatToCustomDateTime } from '../utils/DateHelper';
 
@@ -64,7 +64,7 @@ export const clientTicketColumns = [
       </>
     ),
   },
-  { id: 'Status', header: 'Status', cell: ({ row }: any) => <StatusBadge status={row.original.Status} />, exportValue: (row: any) => TicketStatusLabels[row.Status as TicketStatus] },
+  { id: 'Status', header: 'Status', cell: ({ row }: any) => <StatusBadge status={row.original.Status} />, exportValue: (row: any) => ClientStatusLabels[row.Status as TicketStatus] },
   { id: 'Priority', header: 'Priority', cell: ({ row }: any) => <PriorityBadge priority={row.original.Priority} />, exportValue: (row: any) => TicketPriorityLabels[row.Priority as TicketPriority] },
   {
     id: 'Raised',

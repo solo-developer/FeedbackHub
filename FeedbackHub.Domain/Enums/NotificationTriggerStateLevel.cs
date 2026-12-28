@@ -8,6 +8,7 @@
         Declined = 3,
         Resolved = 4,
         OnHold = 5,
-        InProgress = 6
+        InProgress = 6,
+        WaitingForClient = 7
     }
 }

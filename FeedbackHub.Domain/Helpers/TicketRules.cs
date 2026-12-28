@@ -51,6 +51,9 @@ namespace FeedbackHub.Domain.Helpers
                 : hasText;
         }
 
+        public static readonly Expression<Func<FeedbackRevision, bool>> ChangesStatus =
+            a => a.ChangedFields.Any(b => b.FieldName == nameof(TrackedField.Status));
+
         /// <summary>
         /// A change that finishes a ticket. Closing a ticket that is already resolved is not counted again.
         /// </summary>
@@ -62,5 +65,12 @@ namespace FeedbackHub.Domain.Helpers
         /// <summary>What a client may do to a ticket's status: confirm that a resolved ticket is done, or reopen it.</summary>
         public static bool CanClientMove(TicketStatus from, TicketStatus to) =>
             from == TicketStatus.Resolved && (to == TicketStatus.Closed || to == TicketStatus.Open);
+
+        /// <summary>
+        /// Whether a change of status must be explained. The team explains why a ticket stops, or asks its question;
+        /// the client explains why a resolved ticket is not done.
+        /// </summary>
+        public static bool NeedsReason(TicketStatus from, TicketStatus to, bool isClient) =>
+            from != to && (isClient ? to == TicketStatus.Open : to is TicketStatus.WaitingForClient or TicketStatus.OnHold or TicketStatus.Declined);
     }
 }

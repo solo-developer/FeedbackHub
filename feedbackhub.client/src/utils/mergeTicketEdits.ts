@@ -1,6 +1,6 @@
 import { FeedbackUpdateDto } from '../types/feedback/FeedbackUpdateDto';
 
-type Field = Exclude<keyof FeedbackUpdateDto, 'Id' | 'Version'>;
+type Field = Exclude<keyof FeedbackUpdateDto, 'Id' | 'Version' | 'StatusReason'>;
 
 const LABELS: Record<Field, string> = {
   Title: 'title', Description: 'description', FeedbackTypeId: 'type', Status: 'status', Priority: 'priority', AssignedToId: 'assignee', DueDate: 'due date',

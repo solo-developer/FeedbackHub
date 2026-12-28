@@ -10,5 +10,7 @@ export interface FeedbackRevisionDto {
     FeedbackId: number;
     ChangedBy: string;
     ChangedAt: string;
+    /** Why the status was changed. */
+    Reason?: string;
     ChangedFields: FeedbackChangedFieldDto[];
 }

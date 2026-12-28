@@ -5,4 +5,5 @@ export interface FeedbackStatusUpdateDto{
     NewStatus : TicketStatus;
     /** The status being changed from. Refused if someone else changed it first. */
     OldStatus : TicketStatus;
+    StatusReason? : string;
 }

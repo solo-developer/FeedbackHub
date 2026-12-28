@@ -18,8 +18,8 @@ namespace FeedbackHub.Tests
             return ticket;
         }
 
-        private static void Save(Feedback ticket, TicketPriority? priority = null, TicketStatus? status = null, DateOnly? dueDate = null, ResponseTargetsDto? targets = null) =>
-            ticket.UpdateByAdmin(7, 1, priority ?? ticket.Priority, ticket.Title, ticket.Description, status ?? ticket.Status, null, dueDate ?? ticket.DueDate, targets ?? Targets);
+        private static void Save(Feedback ticket, TicketPriority? priority = null, TicketStatus? status = null, DateOnly? dueDate = null, ResponseTargetsDto? targets = null, string? reason = null) =>
+            ticket.UpdateByAdmin(7, 1, priority ?? ticket.Priority, ticket.Title, ticket.Description, status ?? ticket.Status, null, dueDate ?? ticket.DueDate, targets ?? Targets, reason);
 
         [Fact]
         public void New_tickets_are_due_by_their_priority()
@@ -79,6 +79,52 @@ namespace FeedbackHub.Tests
 
             var expected = Today.AddDays(startsAgain ? 10 : -20);
             Assert.Equal((expected, expected), (viaStatus.DueDate, viaUpdate.DueDate));
+        }
+
+        /// <summary>Makes a ticket that has been waiting for the client for some days.</summary>
+        private static Feedback WaitingTicket(int days, DateOnly? dueDateByHand = null)
+        {
+            var ticket = Ticket(daysAgo: 8, status: TicketStatus.InProgress);
+            if (dueDateByHand != null) Save(ticket, dueDate: dueDateByHand);
+            ticket.UpdateStatus(7, TicketStatus.WaitingForClient, Targets, "Which browser?");
+            Assert.Equal(Today, ticket.WaitingSince);
+            TestData.Set(ticket, nameof(Feedback.WaitingSince), (DateOnly?)Today.AddDays(-days));
+            return ticket;
+        }
+
+        [Fact]
+        public void Days_spent_waiting_for_the_client_do_not_count()
+        {
+            // Due in 2 days, and waited 5.
+            var viaComment = WaitingTicket(5);
+            viaComment.AddComment("Safari", 1, isFromClient: true);
+            var viaStatus = WaitingTicket(5);
+            // The new target must not be used: only the days waited are added.
+            viaStatus.UpdateStatus(7, TicketStatus.InProgress, new ResponseTargetsDto { Medium = 1 });
+            var viaUpdate = WaitingTicket(5);
+            Save(viaUpdate, status: TicketStatus.OnHold, reason: "Later");
+
+            foreach (var ticket in new[] { viaComment, viaStatus, viaUpdate })
+            {
+                Assert.Equal(Today.AddDays(7), ticket.DueDate);
+                Assert.Null(ticket.WaitingSince);
+            }
+        }
+
+        [Fact]
+        public void Waiting_leaves_a_date_set_by_hand_alone()
+        {
+            var ticket = WaitingTicket(5, dueDateByHand: Today.AddDays(3));
+            ticket.AddComment("Safari", 1, isFromClient: true);
+            Assert.Equal(Today.AddDays(3), ticket.DueDate);
+        }
+
+        [Fact]
+        public void Editing_a_waiting_ticket_does_not_restart_the_wait()
+        {
+            var ticket = WaitingTicket(5);
+            Save(ticket, TicketPriority.High);
+            Assert.Equal(Today.AddDays(-5), ticket.WaitingSince);
         }
 
         [Fact]

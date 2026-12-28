@@ -3,6 +3,7 @@ using FeedbackHub.Domain.Dto.Feedback;
 using FeedbackHub.Domain.Entities;
 using FeedbackHub.Domain.Enums;
 using FeedbackHub.Domain.Exceptions;
+using FeedbackHub.Domain.Extensions;
 using FeedbackHub.Domain.Repositories.Interface;
 using FeedbackHub.Domain.Services.Interface;
 
@@ -31,8 +32,8 @@ namespace FeedbackHub.Domain.Templating
                 ["UserName"] = feedback.User.FullName,
                 ["TicketId"] = feedback.TicketId.ToString(),
                 ["TicketTitle"] = feedback.Title,
-                ["OldStatus"] = request.OldStatus.ToString(),
-                ["NewStatus"] = feedback.Status.ToString(),
+                ["OldStatus"] = request.OldStatus.GetDisplayName(),
+                ["NewStatus"] = feedback.Status.GetDisplayName(),
                 ["TicketUrl"] = $"{await _applicationInfoProvider.GetSiteUrl()}/feedback/{feedback.Id}",
             };
         }

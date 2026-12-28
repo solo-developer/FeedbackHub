@@ -18,6 +18,9 @@ namespace FeedbackHub.Domain.Services.Interface
         /// <summary>Tickets matching a typed search. Clients search within the selected application.</summary>
         Task<PaginatedDataResponseDto<FeedbackBasicDetailDto>> SearchAsync(GenericDto<TicketSearchDto> request);
 
+        /// <summary>The client user's own tickets, in any application, that wait for their reply or confirmation. The longest waiting come first.</summary>
+        Task<PaginatedDataResponseDto<TicketToAnswerDto>> GetNeedsAttentionAsync(int userId);
+
         Task<FeedbackDetailDto> GetByIdAsync(int id, int userId);
         Task<FeedbackBasicDetailDto> GetByTicketIdAsync(int ticketId, int userId);
 

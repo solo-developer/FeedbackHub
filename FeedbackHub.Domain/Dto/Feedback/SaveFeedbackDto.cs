@@ -38,6 +38,8 @@ namespace FeedbackHub.Domain.Dto
         public int FeedbackTypeId { get; set; }
         public string Title { get; set; }
         public TicketStatus Status { get; set; }
+        /// <summary>Why the status changes, if it does. Shown to the client.</summary>
+        public string? StatusReason { get; set; }
         public TicketPriority Priority { get; set; }
         public string Description { get; set; }
 

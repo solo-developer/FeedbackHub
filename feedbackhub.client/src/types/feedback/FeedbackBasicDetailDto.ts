@@ -15,6 +15,7 @@ export interface FeedbackBasicDetailDto {
     // Sent to admins only.
     AssignedToId?: number;
     AssignedTo?: string;
+    /** Clients see it as the target date. */
     DueDate?: string;
     IsOverdue?: boolean;
     IsDueSoon?: boolean;
@@ -28,5 +29,28 @@ export interface FeedbackBasicDetailDto {
     EnteredBy?: string;
     /** The due date follows from the priority. */
     HasAutomaticDueDate?: boolean;
+    /** Why the ticket has its current status, or what the client is asked. */
+    StatusReason?: string;
+    Progress: TicketStep[];
+  }
+
+  /** One step on a ticket's way from raised to closed. */
+  export interface TicketStep {
+    Status: TicketStatus;
+    ReachedAt?: string;
+    IsCurrent: boolean;
+    IsDone: boolean;
+  }
+
+  /** A ticket that cannot go on until the client replies or confirms. */
+  export interface TicketToAnswerDto {
+    Id: number;
+    TicketId: number;
+    Title: string;
+    Application: string;
+    Status: TicketStatus;
+    Since?: string;
+    /** What the team asks. */
+    Reason?: string;
   }
   

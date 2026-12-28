@@ -17,6 +17,9 @@ namespace FeedbackHub.Infrastructure.EFConfigurations
             builder.Property(r => r.ChangedAt)
                    .IsRequired();
 
+            builder.Property(r => r.Reason)
+                   .HasMaxLength(FeedbackRevision.MaxReasonLength);
+
             builder.HasOne(r => r.Feedback)
                    .WithMany(f => f.Revisions)
                    .HasForeignKey(r => r.FeedbackId)

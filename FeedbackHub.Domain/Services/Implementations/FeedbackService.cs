@@ -222,6 +222,7 @@ namespace FeedbackHub.Domain.Services.Implementations
                 Version = a.Version,
                 EnteredBy = a.EnteredBy != null ? a.EnteredBy.FullName : null,
                 HasAutomaticDueDate = forAdmin ? a.DueDate != null && a.AutomaticDueDateFrom != null : null,
+                Satisfaction = a.SatisfactionScore == null ? null : new SatisfactionDto { Score = a.SatisfactionScore.Value, Comment = a.SatisfactionComment },
                 AssignedToId = forAdmin ? a.AssignedToId : null,
                 AssignedTo = forAdmin && a.AssignedTo != null ? a.AssignedTo.FullName : null,
                 DueDate = a.DueDate
@@ -308,7 +309,8 @@ namespace FeedbackHub.Domain.Services.Implementations
                 .OrderBy(a => a.ChangedAt).ThenBy(a => a.Id)
                 .Select(a => new { a.ChangedAt, a.Reason, NewStatus = a.ChangedFields.Where(b => b.FieldName == nameof(TrackedField.Status)).Select(b => b.NewValue).First() })
                 .ToListAsync();
-            feedback.StatusReason = changes.LastOrDefault()?.Reason;
+            // What a client writes with a rating is not the reason for closing the ticket.
+            feedback.StatusReason = feedback.Status == TicketStatus.Closed && feedback.Satisfaction != null ? null : changes.LastOrDefault()?.Reason;
             feedback.Progress = TicketProgress.Build(feedback.Status, feedback.CreatedDate, changes.Select(a => (a.ChangedAt, a.NewStatus)));
             return feedback;
         }
@@ -701,11 +703,12 @@ namespace FeedbackHub.Domain.Services.Implementations
             var oldStatus = entity.Status;
             if (dto.Model.OldStatus.HasValue && dto.Model.OldStatus != oldStatus)
                 throw new ConflictException("Someone else already changed the status of this ticket. Reload to see the latest version.");
+            if (viewer.IsAdmin && dto.Model.Satisfaction != null) throw new InvalidValueException("Only the client can rate a ticket.");
             var targets = await _responseTargetService.GetAsync();
             using (TransactionScope tx = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
             {
                 if (viewer.IsAdmin) entity.UpdateStatus(dto.LoggedInUserId, dto.Model.NewStatus, targets, dto.Model.StatusReason);
-                else entity.UpdateStatusByClient(dto.LoggedInUserId, dto.Model.NewStatus, targets, dto.Model.StatusReason);
+                else entity.UpdateStatusByClient(dto.LoggedInUserId, dto.Model.NewStatus, targets, dto.Model.StatusReason, dto.Model.Satisfaction);
 
                 await SaveChangesAsync(entity);
 
@@ -713,6 +716,7 @@ namespace FeedbackHub.Domain.Services.Implementations
             }
 
             await _ticketNotificationService.StatusChangedAsync(entity.Id, dto.LoggedInUserId, oldStatus, dto.Model.StatusReason);
+            if (dto.Model.Satisfaction != null) await _ticketNotificationService.RatedAsync(entity.Id, dto.LoggedInUserId, dto.Model.Satisfaction.Score);
         }
 
         public async Task LinkFeedbackAsync(GenericDto<LinkFeedbackDto> dto)

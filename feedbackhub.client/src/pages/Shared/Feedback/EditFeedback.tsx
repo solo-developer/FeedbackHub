@@ -19,13 +19,16 @@ import { FeedbackUpdateDto } from '../../../types/feedback/FeedbackUpdateDto';
 import { FeedbackDto } from '../../../types/feedback/FeedbackBasicDetailDto';
 import { FeedbackTypeDto } from '../../../types/feedbacktype/FeedbackTypeDto';
 import { GenericDropdownDto } from '../../../types/GenericDropdownDto';
+import { SatisfactionDto } from '../../../types/feedback/SatisfactionDto';
 import { adminNeedsReason, isFinished, TICKET_STATUS_ORDER, TicketStatus } from '../../../types/feedback/TicketStatus';
 import { TicketPriority } from '../../../types/feedback/TicketPriority';
 import RichTextEditor from '../../../components/RichTextEditor';
 import InlineLoader from '../../../components/InlineLoader';
 import { DueDateLabel, PriorityBadge, StatusBadge } from '../../../components/TicketBadges';
+import ConfirmResolvedDialog from '../../../components/ConfirmResolvedDialog';
 import ReasonDialog from '../../../components/ReasonDialog';
 import ReasonField from '../../../components/ReasonField';
+import Stars from '../../../components/Stars';
 import TicketProgress from '../../../components/TicketProgress';
 import TicketActivity, { COMMENT_BOX_ID } from './TicketActivity';
 import AttachmentSection from './AttachmentSection';
@@ -65,6 +68,7 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
   const [editorKey, setEditorKey] = useState(0);
   const [statusReason, setStatusReason] = useState('');
   const [isReopening, setIsReopening] = useState(false);
+  const [isConfirming, setIsConfirming] = useState(false);
   const statusLabels = useStatusLabels();
 
   const hasChanges = JSON.stringify(form) !== JSON.stringify(saved);
@@ -148,8 +152,8 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
     handleApiResponse(response, showToast, 'Feedback updated successfully', reload);
   };
 
-  const changeStatus = async (newStatus: TicketStatus, message: string, reason?: string) => {
-    const response = await updateStatusAsync({ FeedbackId: feedbackId, NewStatus: newStatus, OldStatus: ticket.Status, StatusReason: reason });
+  const changeStatus = async (newStatus: TicketStatus, message: string, reason?: string, satisfaction?: SatisfactionDto) => {
+    const response = await updateStatusAsync({ FeedbackId: feedbackId, NewStatus: newStatus, OldStatus: ticket.Status, StatusReason: reason, Satisfaction: satisfaction });
     if (!response.Success && response.Data?.IsConflict) reload();
     handleApiResponse(response, showToast, message, reload);
   };
@@ -219,11 +223,19 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
         <div className="alert alert-success d-flex flex-wrap justify-content-between align-items-center gap-2">
           <span>This ticket is marked as resolved. Is it fixed for you?</span>
           <span className="d-flex gap-2">
-            <button type="button" className="btn btn-sm btn-success" onClick={() => changeStatus(TicketStatus.Closed, 'Thanks for confirming. The ticket is now closed.')}>Confirm</button>
+            <button type="button" className="btn btn-sm btn-success" onClick={() => setIsConfirming(true)}>Confirm</button>
             <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setIsReopening(true)}>Reopen</button>
           </span>
         </div>
       )}
+      <ConfirmResolvedDialog
+        show={isConfirming}
+        onCancel={() => setIsConfirming(false)}
+        onConfirm={satisfaction => {
+          setIsConfirming(false);
+          changeStatus(TicketStatus.Closed, satisfaction ? 'Thanks for your rating. The ticket is now closed.' : 'Thanks for confirming. The ticket is now closed.', undefined, satisfaction);
+        }}
+      />
       <ReasonDialog
         status={isReopening ? TicketStatus.Open : undefined}
         hint="The team will see this."
@@ -308,6 +320,7 @@ const TicketPage: React.FC<{ feedbackId: number; isAdmin: boolean }> = ({ feedba
               <dt>Raised by</dt><dd>{ticket.CreatedBy}</dd>
               {ticket.EnteredBy && <><dt>Entered by</dt><dd>{ticket.EnteredBy}</dd></>}
               <dt>Raised</dt><dd>{formatToCustomDateTime(ticket.CreatedDate.toString())}</dd>
+              {ticket.Satisfaction && <><dt>Client rating</dt><dd><Stars score={ticket.Satisfaction.Score} />{ticket.Satisfaction.Comment && <div className="fh-reason">{ticket.Satisfaction.Comment}</div>}</dd></>}
             </dl>
           </div>
         </aside>

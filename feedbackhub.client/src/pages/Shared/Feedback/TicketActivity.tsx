@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useToast } from '../../../contexts/ToastContext';
 import Avatar from '../../../components/Avatar';
 import ConfirmDialog from '../../../components/ConfirmDialog';
+import Stars from '../../../components/Stars';
 import { StatusBadge } from '../../../components/TicketBadges';
 import { addFeedbackCommentAsync, getCommentsAsync, getRevisionsByFeedbackIdAsync } from '../../../services/FeedbackService';
 import { FeedbackCommentDto } from '../../../types/feedback/FeedbackCommentDto';
@@ -30,6 +31,7 @@ const Change: React.FC<{ field: FeedbackChangedFieldDto; feedbackTypes: Feedback
   if (name === 'LinkedTicket') return <>{newValue ? `Linked ${newValue}` : `Unlinked ${oldValue}`}</>;
   if (name === 'Attachment') return <>{newValue ? `Attached ${newValue}` : `Removed the file ${oldValue}`}</>;
   if (name === 'Description') return <>Updated the description</>;
+  if (name === 'Satisfaction') return <>Rated it <Stars score={Number(newValue)} /></>;
   if (name === 'Status') {
     const badge = (value?: string) => {
       const status = TicketStatus[value as keyof typeof TicketStatus];

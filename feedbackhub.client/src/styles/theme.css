@@ -379,3 +379,12 @@ a.fh-tile:hover { color: var(--fh-ink); text-decoration: none; transform: transl
   .fh-auth-form { place-items: start center; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Satisfaction */
+.fh-stars { color: #b8650a; letter-spacing: 0.05em; white-space: nowrap; }
+.fh-stars.pick { font-size: 2rem; line-height: 1; letter-spacing: 0; }
+.fh-stars.pick label { padding: 0 0.15rem; cursor: pointer; border-radius: var(--fh-radius-sm); }
+.fh-stars.pick label:focus-within { outline: 2px solid var(--fh-blue); }
+.fh-ratings { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
+.fh-ratings li { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
+.fh-ratings li > div { flex: 1 1 16rem; min-width: 0; }

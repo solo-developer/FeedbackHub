@@ -13,6 +13,7 @@ import AdminLayout from './AdminLayout';
 import NewTicketPage from './NewTicket';
 import ResponseTargetsPage from './ResponseTargets';
 import LandingPage from './LandingPage';
+import PerformancePage from './Performance';
 import ClientOverviewPage from './ClientOverview';
 import ClientOverviewDetailPage from './ClientOverviewDetail';
 
@@ -26,6 +27,7 @@ const AdminDashboard = () => {
         <Route path="dashboard" element={<LandingPage />} />
         <Route path="client-overview" element={<ClientOverviewPage />} />
         <Route path="client-overview/:id" element={<ClientOverviewDetailPage />} />
+        <Route path="performance" element={<PerformancePage />} />
         <Route path="new-ticket" element={<NewTicketPage />} />
         <Route path="feedbacks" element={<AdminFeedbackListPage key="all" />} />
         <Route path="my-tickets" element={<AdminFeedbackListPage key="mine" assignedToMe />} />

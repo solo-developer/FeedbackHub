@@ -37,6 +37,9 @@ namespace FeedbackHub.Infrastructure.EFConfigurations
                 .HasDefaultValue(1)
                 .IsConcurrencyToken();
 
+            builder.Property(f => f.SatisfactionComment)
+                .HasMaxLength(FeedbackRevision.MaxReasonLength);
+
             // Relationships
             builder.HasOne(f => f.User)
                 .WithMany() 

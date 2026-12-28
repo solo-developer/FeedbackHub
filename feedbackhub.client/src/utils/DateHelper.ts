@@ -30,6 +30,14 @@ export function formatDate(input: string): string {
   return isNaN(date.getTime()) ? '' : dateFormat.format(date);
 }
 
+/** Formats a length of time, such as "25 min", "5.5 hours" or "3.2 days". */
+export function formatHours(hours: number): string {
+  if (hours < 1) return `${Math.max(1, Math.round(hours * 60))} min`;
+  const [value, unit] = hours < 48 ? [hours, 'hour'] : [hours / 24, 'day'];
+  const rounded = Math.round(value * 10) / 10;
+  return `${rounded.toLocaleString()} ${unit}${rounded === 1 ? '' : 's'}`;
+}
+
 /** Formats how long ago a timestamp was, such as "3 days ago". */
 export function timeAgo(input: string): string {
   const seconds = (new Date(input).getTime() - Date.now()) / 1000;
